@@ -155,6 +155,13 @@ function error(message = '', retry) {
   } : null;
 }
 function analysisTimedOut(e) { return e.name === 'TimeoutError' || /timed out|took too long/i.test(e.message); }
+// A dropped connection (train wifi, a phone switching networks): the browser reports it as a TypeError whose wording
+// differs by browser. A garbled reply (a proxy's error page) fails to parse. Both are worth a retry.
+function connectionFailed(e) { return e instanceof TypeError || e instanceof SyntaxError || /failed to fetch|load failed|networkerror|fetch failed/i.test(e.message); }
+function failureText(e) {
+  return connectionFailed(e) ? 'The connection dropped before the server answered. Your game is saved: press Retry.'
+    : e.name === 'TimeoutError' ? 'The request took too long. Press Retry.' : e.message;
+}
 function setBusy(value, message = 'Thinking through the position…') {
   busy = value; $('busy').textContent = message; $('busy').hidden = !value; renderControls();
 }
@@ -364,7 +371,8 @@ async function opponent() {
     commitMove(result.reply);
     setBusy(false);
     await coachPosition();
-  } catch (e) { if (session === gameId) error(e.message, analysisTimedOut(e) ? opponent : undefined); }
+  // Asking again is safe: the server keeps no state for a move, and nothing was committed here.
+  } catch (e) { if (session === gameId) error(failureText(e), opponent); }
   finally { if (session === gameId) { setBusy(false); render(); } }
 }
 function showCheckpoint() { showLesson({ ...checkpoint.coaching, question: '', steps: [] }, 'tutor', { mode: 'checkpoint' }); }
@@ -410,8 +418,8 @@ async function tutor(mode, extra = {}, automatic = false) {
     }
   } catch (e) {
     if (session === gameId) logHistory('tutor-error', { ...context, message: e.message });
-    if (session === gameId && (!automatic || analysisTimedOut(e))) {
-      error(e.name === 'TimeoutError' ? 'The request took too long.' : e.message, () => tutor(mode, extra, automatic));
+    if (session === gameId && (!automatic || analysisTimedOut(e) || connectionFailed(e))) {
+      error(failureText(e), () => tutor(mode, extra, automatic));
     }
   }
   finally { if (session === gameId) { setBusy(false); render(); } }
