@@ -43,7 +43,9 @@ test('a threat hint names the right defender', async () => {
 test('the game review lists real mistakes', async () => {
   const { lesson } = await lessonFor({ mode: 'summary', moves: 'e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#'.split(' ') });
   assert.equal(lesson.title, 'Game review');
-  assert.match(lesson.explanation, /moves at or near the engine’s level/);
+  assert.match(lesson.explanation, /moves were at or near the engine’s level/);
+  assert.match(lesson.explanation, /How the game went:/);
+  assert.doesNotMatch(lesson.explanation, /\d\.[NBRQK]?[a-h]?x?[a-h][1-8]/);
   await assert.rejects(lessonFor({ mode: 'summary', moves: ['e4', 'e5'] }), /ready when the game is over/);
 });
 
@@ -81,10 +83,10 @@ test('a quiet move that attacks a loose pawn is explained as a threat', async ()
 
 test('a quiet position gets a board scan with named candidates, not a general reminder', async () => {
   const { lesson } = await lessonFor({ mode: 'turn', moves: 'd4 d5 Nc3 Nf6 Nf3 Bf5 Be3 e6'.split(' ') });
-  const lines = lesson.explanation.split('\n');
+  const lines = lesson.explanation.split('\n').filter(line => line.startsWith('•'));
   assert.equal(lines.length, 3);
   assert.match(lines[0], /none of your pieces can be won/);
-  assert.match(lines[1], /(Candidates worth comparing|Start with): your /);
+  assert.match(lesson.explanation, /(Candidates worth comparing:\n   – Your |Start with your )/);
   assert.match(lines[2], /what does it attack or defend/);
 });
 

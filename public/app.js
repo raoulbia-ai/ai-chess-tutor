@@ -255,7 +255,8 @@ function renderControls() {
   $('start-game').textContent = started ? 'Restart game' : 'Start game';
   for (const id of ['hint', 'ask-button', 'ask']) $(id).disabled = unavailable || $('independent').checked;
   const hintLevel = hintState.fen === game.fen() ? hintState.level : 0;
-  $('hint').textContent = hintLevel === 1 ? 'More help' : hintLevel === 2 ? 'Show the move' : 'Hint';
+  // The first press shows the questions and the answers together; the second shows the move.
+  $('hint').textContent = hintLevel >= 2 ? 'Show the move' : 'Hint';
   const canReview = checkpoint ? !busy && !demo : !unavailable && game.history().length >= 2;
   $('review').disabled = !canReview || $('independent').checked;
   $('assess').disabled = unavailable || $('independent').checked || game.history().length < 2;
@@ -519,7 +520,7 @@ async function stepDemo(delta, auto = false) {
   if ($('voice').checked) await speak(lastText);
   else if (auto) await new Promise(resolve => setTimeout(resolve, Math.max(3500, lastText.split(/\s+/).length * 330)));
 }
-$('hint').onclick = () => tutor('hint', { level: hintState.fen === game.fen() ? Math.min(3, hintState.level + 1) : 1 });
+$('hint').onclick = () => tutor('hint', { level: hintState.fen === game.fen() && hintState.level >= 2 ? 3 : 2 });
 $('review').onclick = () => tutor('review');
 $('assess').onclick = () => tutor('assess');
 $('ask-form').onsubmit = event => {

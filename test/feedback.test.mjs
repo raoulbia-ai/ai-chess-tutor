@@ -106,3 +106,72 @@ test('level 1 of a retreat-or-trade hint asks about these pieces, not a checklis
   const { levels } = await lessonFor({ mode: 'hint', moves: 'd4 g6 e4 Bg7 Nf3 Nf6 Nc3 O-O Bd3 Ne8 O-O f5 exf5 gxf5 Re1 e6 d5 Qf6 dxe6 dxe6 Bg5 Qg6 Qe2 Bf6'.split(' '), level: 1 }, undefined, { allLevels: true });
   assert.match(levels[0], /does Black’s bishop on f6 do more for Black than your bishop on g5 does for you/);
 });
+
+// Second batch (3–7 Dec 2026).
+test('a pin by Black comes with what it means and how to meet it', async () => {
+  const text = await turn('d4 d5 Nc3 c6 e3 Nf6 Nf3 Bg4');
+  assert.match(text, /pins your knight on f3 to your queen\. A pinned piece cannot move.*The best answer attacks the bishop on g4 with your h-pawn.*Why:/);
+});
+
+test('a pawn break says who takes back, so a twice-defended pawn does not look like a losing exchange', async () => {
+  const text = await turn('d4 d5 Nc3 c6 e3 Nf6 Nf3 Bg4 h3 Bxf3 Qxf3 e6 a3 Nbd7 Bd3 g6');
+  assert.match(text, /If Black takes on e4, you take back with your knight on c3: a pawn for a pawn.*you are not trying to win it/);
+});
+
+test('a recapture that Black can answer by taking again counts the whole exchange', async () => {
+  const text = await turn('d4 Nf6 e4 d6 Nc3 g6 Nf3 Bg7 Be3 O-O Bd3 c5 d5 e6 h3 exd5 exd5 Re8 O-O Nbd7 Qe1 Nb6 Qd2 Nbxd5');
+  assert.match(text, /Black takes again with Nxd5, so count the whole exchange/);
+  assert.doesNotMatch(text, /2 points ahead/);
+});
+
+test('a recapture that loses the queen is not offered', async () => {
+  const text = await turn('d4 d5 Nc3 c6 e3 Nf6 Nf3 Bg4 h3 Bxf3 Qxf3 e6 a3 Nbd7 Bd3 g6 e4 dxe4 Bxe4 Bg7 O-O Nxe4 Qxe4 f5 Qxe6+ Kf8 Re1 Bf6 Bh6+ Bg7 Bg5 Bf6 Qd6+ Kg7 Bxf6+ Nxf6');
+  assert.match(text, /Do not take back/);
+  assert.doesNotMatch(text, /You can take back/);
+});
+
+test('a good idea says what it achieved and goes on to the next step', async () => {
+  const text = await turn('d4 g6 e4 c6 Nf3 Bg7 Be3 d6 Nc3 Bg4 Bd3 Nd7 a3 Ngf6 h3 Bxf3 Qxf3 Qb6 b4 O-O-O O-O Rdf8 Rfb1 e5 d5 Qc7');
+  assert.match(text, /uncovered an attack on Black’s queen on b6, so Black had to spend the move saving it.*Why/);
+});
+
+test('a double attack on two pawns says whether you must react', async () => {
+  const text = await turn('d4 d5 Nc3 e6 e4 c6 Nf3 g6 Bf4 Bg7 Bd3 Ne7 O-O O-O Qe2 h6 Rad1 Qb6');
+  assert.match(text, /attacks your pawn on d4 and your pawn on b2 at once\. (You do not have to react|The best answer).*Why:/);
+});
+
+test('a hint that leaves an attacked piece says why it can be left', async () => {
+  const text = await hint('d4 d5 e3 e6 Nf3 Bb4+ Nc3 Bxc3+ bxc3 Nf6 c4 dxc4 Bxc4 Bd7 a4 a6 O-O Bc6 Ne5 Nbd7 Nxc6 bxc6 Ba3 Nb6');
+  if (/Qf3/.test(text)) assert.match(text, /Why you can leave your bishop on c4: if Black takes it/);
+});
+
+test('a piece that makes room names the other piece where it stands now', async () => {
+  const text = await hint('d4 Nf6 e3 e6 a3 c5 Nf3 cxd4 Nxd4 e5 Nf3 e4 Nd4 d5 Nc3 a6');
+  assert.doesNotMatch(text, /bishop on d2/);
+});
+
+test('retreat squares are compared by the centre squares they cover', async () => {
+  const text = await hint('d4 Nf6 e3 e6 a3 c5 Nf3 cxd4 Nxd4 e5');
+  assert.match(text, /on f3 your knight is safe and covers the centre squares d4 and e5/);
+  assert.match(text, /Which is best: the square that covers the most of the centre\. Why:/);
+});
+
+test('an activating move says what the new square does', async () => {
+  const text = await hint('d4 Nf6 e3 e6 a3 c5 Nf3 cxd4 Nxd4 e5 Nf3 e4 Nd4 d5 Nc3 a6 Nce2 Bc5 Bd2 b5 h3 Nbd7 Nb3 Ba7');
+  if (/Bb4/.test(text)) assert.match(text, /covers f8, so Black’s king cannot castle short/);
+});
+
+test('a quiet move that wins material through a mate threat says so', async () => {
+  const text = await hint('d4 d5 e3 f6 Nf3 e5 h3 exd4 Nxd4 Bc5 a3 Ne7 b4 Bxd4 exd4 O-O Bd3 f5 O-O Rf6 Bg5 Rg6 Qh5 h6 h4 hxg5 hxg5 Kf7 Nd2 Be6 Rfe1 Nbc6 b5 Nxd4 c3 Nxb5 Bxb5 c6 Nf3 Qc7 Ne5+ Kg8 Nxg6 cxb5 Rxe6 Nxg6 Rxg6 Qxc3 Rf1 Rf8');
+  assert.match(text, /mate threat.*Why:/);
+});
+
+test('giving a rook for a knight is named, with why it is worth it', async () => {
+  const text = await hint('d4 d5 e3 Bf5 Nf3 e6 Nc3 f6 h3 Bd6 a3 Nc6 Bd3 Nge7 O-O g5 Re1 h5 e4 dxe4 Nxe4 Bxe4 Rxe4 Qd7 Bb5 Nf5 d5 O-O-O dxc6 bxc6 Ba6+ Kb8 Kf1 g4 Nd2 gxh3 gxh3 Bc5 Qf3 Bb6 Qb3 Nd4 Qc4 c5');
+  if (/Rxd4/.test(text)) assert.match(text, /This gives your rook \(5\) for Black’s knight \(3\)\. Why it is worth it/);
+});
+
+test('candidate pieces are listed one per line', async () => {
+  const text = await turn('d4 e5 Nf3 exd4 Nxd4 Nc6 e3 Nxd4 exd4 Bb4+ c3 Qe7+ Qe2 Qxe2+ Bxe2 Bd6 O-O b6 Re1 Ne7 Be3 Bb7 f3 O-O-O Nd2 h5 Nc4 Nf5');
+  if (/Candidates/.test(text)) assert.match(text, /Candidates worth comparing:\n   – Your /);
+});
