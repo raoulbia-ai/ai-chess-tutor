@@ -175,3 +175,8 @@ test('candidate pieces are listed one per line', async () => {
   const text = await turn('d4 e5 Nf3 exd4 Nxd4 Nc6 e3 Nxd4 exd4 Bb4+ c3 Qe7+ Qe2 Qxe2+ Bxe2 Bd6 O-O b6 Re1 Ne7 Be3 Bb7 f3 O-O-O Nd2 h5 Nc4 Nf5');
   if (/Candidates/.test(text)) assert.match(text, /Candidates worth comparing:\n   – Your /);
 });
+
+test('a pawn break that cannot be taken back at once says how the pawn comes back', async () => {
+  const text = await hint('d4 e5 Nf3 e4 Ng5 d5');
+  if (/c4 challenges/.test(text)) assert.match(text, /If Black takes \(dxc4\), nothing can take back at once, but you win a pawn back with Nxe4, because/);
+});
