@@ -180,3 +180,17 @@ test('a pawn break that cannot be taken back at once says how the pawn comes bac
   const text = await hint('d4 e5 Nf3 e4 Ng5 d5');
   if (/c4 challenges/.test(text)) assert.match(text, /If Black takes \(dxc4\), nothing can take back at once, but you win a pawn back with Nxe4, because/);
 });
+
+test('a pawn break that opens a file for a rook says so instead of calling it a gambit', async () => {
+  const text = await turn('d4 e5 Nf3 e4 Ng5 d5 c4 h6 Nh3 dxc4 e3 Bxh3 gxh3 Qd5 b3 cxb3 Qxb3 Qxb3 axb3 Bb4+ Nd2 Bxd2+ Bxd2 Nc6 d5 Ne5 Bc3 f6 O-O-O O-O-O Rg1 g5');
+  if (/Challenge Black’s pawn on g5/.test(text)) {
+    assert.match(text, /the g-file opens for your rook on g1/);
+    assert.doesNotMatch(text, /faster development/);
+  }
+});
+
+test('an uncovered attack that Black ignored to capture says the target is still attacked', async () => {
+  const text = await turn('d4 e5 Nf3 e4 Ng5 d5 c4 h6 Nh3 dxc4 e3 Bxh3');
+  assert.match(text, /Black captured instead of saving it, so once you take back, the pawn on c4 is still attacked/);
+  assert.match(text, /recapture with gxh3/);
+});
