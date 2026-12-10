@@ -24,7 +24,7 @@
     <aside class="learning" aria-label="Your tutor">
       <section class="tutor-card">
         <div class="card-top"><span class="eyebrow">YOUR TUTOR</span><span id="connection" class="connection">Connecting…</span></div>
-        <div class="focus"><span>Today’s focus</span><strong id="focus">Notice threats & protect pieces</strong></div><div id="plan-box" class="plan-box" hidden><div><span>Your plan · <span id="plan-count"></span></span><strong id="plan-name"></strong></div><button id="plan-info" type="button" class="quiet">What is it?</button></div>
+        <div class="focus"><span>Today’s focus</span><strong id="focus">Notice threats & protect pieces</strong></div><button id="plan-box" type="button" class="plan-box" hidden title="See the plan on a board"><span class="plan-label">Your plan · <span id="plan-count"></span></span><strong id="plan-name"></strong><span class="plan-more">See it on the board →</span></button>
         <div id="lesson" aria-live="polite"><h2 id="lesson-title">Start with the centre.</h2><p id="explanation">Choose a central pawn move to make space for your pieces. Next, we’ll develop a knight.</p><p id="question" class="question" hidden></p><div id="feedback" class="feedback" hidden><div class="feedback-buttons"><button id="feedback-open" type="button" class="quiet feedback-open" data-rating="not" title="Send this message to be reviewed and improved">👎 Not helpful</button><button id="feedback-somewhat" type="button" class="quiet feedback-open" data-rating="somewhat" title="I get the suggestion, but it could teach me more">🤏 Somewhat helpful</button></div><form id="feedback-form" hidden><label for="feedback-comment" id="feedback-label">What would have helped? (optional)</label><textarea id="feedback-comment" maxlength="2000" rows="2" placeholder="Too vague: tell me which piece to look at"></textarea><div class="button-row"><button type="submit" id="feedback-send">Send report</button><button type="button" id="feedback-cancel" class="quiet">Cancel</button></div></form><p id="feedback-status" class="feedback-status" role="status" hidden></p></div></div>
         <div id="busy" class="busy" role="status" hidden>Thinking through the position…</div>
         <div id="error" class="error" role="alert" hidden></div>
@@ -58,11 +58,11 @@
   <p class="eyebrow" id="strategy-count">YOUR PLAN</p>
   <h2 id="strategy-title" tabindex="-1" autofocus></h2>
   <p id="strategy-summary" class="strategy-text"></p>
-  <h3>The set-up</h3>
-  <ol id="strategy-setup" class="strategy-setup"></ol>
-  <h3>Then</h3>
-  <p id="strategy-aim" class="strategy-text"></p>
-  <p class="values-note">You keep this plan for three games, then get a new one. The tutor suggests the plan’s moves whenever the engine rates them about as good as its own choice; threats and tactics always come first.</p>
+  <div id="strategy-board" class="board mini-board" role="img"></div>
+  <p class="mini-note">Black’s pieces are faded: Black’s moves will vary.</p>
+  <div id="strategy-steps" class="strategy-steps" role="group" aria-label="Show the set-up step by step"></div>
+  <p id="strategy-caption" class="strategy-caption" aria-live="polite"></p>
+  <p class="values-note">You keep this plan for three games. The tutor suggests its moves when the engine rates them about as good as its own choice; threats and tactics come first.</p>
   <form method="dialog"><button class="primary full" value="ok">Start playing</button></form>
 </dialog>
 <dialog id="promotion"><form method="dialog"><h2>Promote your pawn</h2><p>Choose a piece.</p><div class="button-row"><button value="q">Queen</button><button value="r">Rook</button><button value="b">Bishop</button><button value="n">Knight</button></div></form></dialog>

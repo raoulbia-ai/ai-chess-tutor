@@ -156,22 +156,53 @@ function renderPlan() {
   $('plan-name').textContent = plan.name;
   $('plan-count').textContent = `game ${planGame()} of ${gamesPerStrategy}`;
 }
+// The plan on a small board: the finished set-up first, with the squares the plan aims for marked, then each
+// set-up move on its own with its reason. Black's pieces stay at home, faded, since Black's moves vary.
+function setupBoard(plan, steps) {
+  const board = new Chess();
+  for (const step of plan.setup.slice(0, steps)) {
+    if (step.castle) { board.remove('e1'); board.remove('h1'); board.put({ type: 'k', color: 'w' }, 'g1'); board.put({ type: 'r', color: 'w' }, 'f1'); continue; }
+    const piece = board.get(step.from);
+    if (!piece) continue;
+    board.remove(step.from); board.put(piece, step.to);
+  }
+  return board;
+}
+function drawStrategy(plan, steps, whole = false) {
+  const board = setupBoard(plan, steps), step = plan.setup[steps - 1];
+  const marked = whole ? plan.targets : step ? [step.castle ? 'g1' : step.to] : [];
+  $('strategy-board').replaceChildren();
+  for (let rank = 8; rank >= 1; rank--) for (let file = 0; file < 8; file++) {
+    const square = String.fromCharCode(97 + file) + rank, piece = board.get(square), cell = document.createElement('div');
+    cell.className = 'square' + ((file + rank) % 2 === 0 ? ' dark' : '') + (marked.includes(square) ? whole ? ' target-square' : ' last' : '');
+    if (piece) cell.append(pieceGlyph(piece));
+    $('strategy-board').append(cell);
+  }
+  $('strategy-board').setAttribute('aria-label', whole ? `${plan.name}: the finished set-up` : `${plan.name}: after ${step.move}`);
+  for (const button of $('strategy-steps').children) button.setAttribute('aria-pressed', String(whole ? button.dataset.steps === 'all' : Number(button.dataset.steps) === steps));
+  $('strategy-caption').textContent = whole ? `Then: ${plan.aim}${plan.targets.length ? ` The orange squares are where the plan is heading.` : ''}` : `${step.move}: ${step.why}`;
+}
 function showStrategy() {
   const plan = currentPlan();
   if (!plan) return;
   $('strategy-count').textContent = `YOUR PLAN · GAME ${planGame()} OF ${gamesPerStrategy}`;
   $('strategy-title').textContent = plan.name;
   $('strategy-summary').textContent = plan.summary;
-  $('strategy-setup').replaceChildren(...plan.setup.map(step => {
-    const item = document.createElement('li'), move = document.createElement('strong');
-    move.textContent = step.move;
-    item.append(move, ` ${step.why}`);
-    return item;
+  $('strategy-steps').replaceChildren(...plan.setup.map((step, i) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.textContent = step.move; button.dataset.steps = String(i + 1);
+    button.title = `Show the set-up after ${step.move}`;
+    button.onclick = () => drawStrategy(plan, i + 1);
+    return button;
   }));
-  $('strategy-aim').textContent = plan.aim;
+  const all = document.createElement('button');
+  all.type = 'button'; all.textContent = 'Set-up'; all.dataset.steps = 'all'; all.title = 'Show the finished set-up';
+  all.onclick = () => drawStrategy(plan, plan.setup.length, true);
+  $('strategy-steps').prepend(all);
+  drawStrategy(plan, plan.setup.length, true);
   if (!$('strategy').open) $('strategy').showModal();
 }
-$('plan-info').onclick = showStrategy;
+$('plan-box').onclick = showStrategy;
 // Counts a finished game toward your rating (the server decides whether it is rated) and keeps the outcome
 // for the game review.
 function reportResult() {
@@ -327,6 +358,18 @@ function renderControls() {
   $('autoplay').textContent = autoplay ? 'Pause sequence' : 'Play sequence';
   $('demo-controls').hidden = !demo; $('demo-banner').hidden = !demo;
 }
+// A piece drawn as two stacked glyphs, an outline under a fill (see style.css), for the game board and the plan's board.
+function pieceGlyph(piece) {
+  const ns = 'http://www.w3.org/2000/svg', glyph = document.createElementNS(ns, 'svg');
+  glyph.setAttribute('class', 'piece'); glyph.setAttribute('data-color', piece.color); glyph.setAttribute('viewBox', '0 0 80 80'); glyph.setAttribute('aria-hidden', 'true');
+  // The text-presentation selector stops phones from drawing the pawn as a colour emoji.
+  for (const layer of ['outline', 'body']) {
+    const text = document.createElementNS(ns, 'text');
+    text.setAttribute('class', layer); text.setAttribute('x', '40'); text.setAttribute('y', '64'); text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '66');
+    text.textContent = symbols[piece.type] + '\uFE0E'; glyph.append(text);
+  }
+  return glyph;
+}
 function render() {
   renderPlan();
   const display = demo ? new Chess(demo.index === 0 ? demo.root : demo.steps[demo.index - 1].fen) : game;
@@ -369,17 +412,7 @@ function render() {
     button.setAttribute('aria-label', `${square}${piece ? ', ' + (piece.color === 'w' ? 'White ' : 'Black ') + names[piece.type] : ', empty'}${legal.some(m => m.to === square) ? ', legal destination' : ''}`);
     button.setAttribute('aria-pressed', String(selected === square));
     button.setAttribute('aria-disabled', String(!started || busy || Boolean(demo) || game.turn() !== 'w' || game.isGameOver()));
-    if (piece) {
-      const ns = 'http://www.w3.org/2000/svg', glyph = document.createElementNS(ns, 'svg');
-      glyph.setAttribute('class', 'piece'); glyph.setAttribute('data-color', piece.color); glyph.setAttribute('viewBox', '0 0 80 80'); glyph.setAttribute('aria-hidden', 'true');
-      // The text-presentation selector stops phones from drawing the pawn as a colour emoji.
-      for (const layer of ['outline', 'body']) {
-        const text = document.createElementNS(ns, 'text');
-        text.setAttribute('class', layer); text.setAttribute('x', '40'); text.setAttribute('y', '64'); text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '66');
-        text.textContent = symbols[piece.type] + '\uFE0E'; glyph.append(text);
-      }
-      button.append(glyph);
-    }
+    if (piece) button.append(pieceGlyph(piece));
     button.onclick = () => selectSquare(square); $('board').append(button);
   }
   let status = game.turn() === 'w' ? 'White · your move' : 'Black is thinking…';
