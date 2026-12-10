@@ -38,7 +38,7 @@ try {
     console.log(`  Reported (${r.title}):\n${indent([r.explanation, r.question].filter(Boolean).join('\n'))}`);
     if (!['hint', 'turn'].includes(r.mode)) { console.log('  (Written by the model or not replayable for free: not rerun.)'); continue; }
     try {
-      const now = await lessonFor({ mode: r.mode, moves: r.moves, level: r.level ?? 1 }, undefined, { allLevels: true });
+      const now = await lessonFor({ mode: r.mode, moves: r.moves, level: r.level ?? 1, strategy: r.strategy }, undefined, { allLevels: true });
       const text = r.mode === 'hint' ? now.levels.slice(0, r.level ?? 1).join('\n\n') : now.lesson.explanation;
       console.log(text.trim() === r.explanation.trim() ? '  Now: unchanged.' : `  Now (${now.lesson.title}):\n${indent(text)}`);
       if (r.mode === 'hint' && now.levels.length > (r.level ?? 1)) console.log(`  Later levels now:\n${indent(now.levels.slice(r.level ?? 1).join('\n\n'))}`);

@@ -35,3 +35,9 @@ test('a quiet opening gets a plan, not an invented threat', async () => {
   assert.equal(title, 'Your next step');
   assert.doesNotMatch(explanation, /threat/i);
 });
+
+// Feedback 0301a094: "Your Qxe4 pins Black's pawn on e6 to the king" after Black had castled out of the pin.
+test('a pin that Black’s reply already undid is not named', async () => {
+  const { explanation } = await comment('d4 d5 c4 c6 e3 Nf6 Nc3 Bf5 Nf3 e6 Bd3 Bxd3 Qxd3 Bb4 a3 Bd6 e4 dxe4 Nxe4 Nxe4 Qxe4 O-O');
+  assert.doesNotMatch(explanation, /pins Black’s pawn on e6/);
+});

@@ -142,3 +142,6 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .menu-link{margin:18px 0 0;font-size:15px}.menu-link a{color:var(--green);font-weight:600;text-underline-offset:2px}
 @media(prefers-color-scheme:dark){.how a,.menu-link a{color:#9fd0a8}}
 @media(max-width:800px){.how{padding:24px 20px 40px}}
+
+.plan-box{display:flex;justify-content:space-between;align-items:center;gap:8px;border-left:3px solid #b58746;background:#f6efe2;padding:10px 15px;margin:-12px 0 22px}.plan-box>div>span{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}.plan-box strong{font-size:13px;font-weight:600}.plan-box button{font-size:12px;min-height:32px;padding:6px 8px}
+.strategy-dialog{width:min(520px,92vw)}.strategy-dialog h2:focus{outline:none}.strategy-dialog h3{font-size:13px;letter-spacing:.4px;margin:18px 0 6px}.strategy-text{font-size:15px;line-height:1.6}.strategy-setup{font-size:14px;line-height:1.55;padding-left:22px;margin:0}.strategy-setup li{margin-bottom:6px}.strategy-setup strong{font-family:monospace;font-size:14px;margin-right:4px}.strategy-dialog form{margin-top:16px}

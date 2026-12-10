@@ -7,6 +7,7 @@ import { analyse, scoreValue } from './lib/engine.mjs';
 import { gameFrom, lessonFor, LessonRequestError } from './lib/lesson.mjs';
 import { maiaAvailable, maiaMove, maiaRatings } from './lib/maia.mjs';
 import { opponentList, ratingSummary, recordGame } from './lib/rating.mjs';
+import { strategyCatalogue } from './lib/strategy.mjs';
 
 try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
@@ -31,7 +32,7 @@ const server = http.createServer(async (req, res) => {
   const json = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
-    if (req.method === 'GET' && url.pathname === '/api/status') return json(200, { configured: Boolean(process.env.OPENAI_API_KEY_CHESS_TUTOR || process.env.OPENAI_API_KEY || process.env.LLM_PROVIDER === 'compatible'), maia: maiaAvailable() ? maiaRatings : [], opponents: opponentList(maiaAvailable() ? maiaRatings : []), model: process.env.LLM_MODEL || 'gpt-4.1-mini', auditModel: process.env.LLM_AUDIT_MODEL || process.env.LLM_MODEL || 'gpt-4.1-mini' });
+    if (req.method === 'GET' && url.pathname === '/api/status') return json(200, { configured: Boolean(process.env.OPENAI_API_KEY_CHESS_TUTOR || process.env.OPENAI_API_KEY || process.env.LLM_PROVIDER === 'compatible'), maia: maiaAvailable() ? maiaRatings : [], opponents: opponentList(maiaAvailable() ? maiaRatings : []), strategies: strategyCatalogue(), model: process.env.LLM_MODEL || 'gpt-4.1-mini', auditModel: process.env.LLM_AUDIT_MODEL || process.env.LLM_MODEL || 'gpt-4.1-mini' });
     if (req.method === 'GET' && url.pathname === '/api/rating') return json(200, ratingSummary());
     if (req.method === 'GET' && files.has(url.pathname)) {
       const [file, mime] = files.get(url.pathname), content = await readFile(new URL(file, import.meta.url));
@@ -81,7 +82,7 @@ const server = http.createServer(async (req, res) => {
         id: crypto.randomUUID(), at: new Date().toISOString(),
         gameId: /^[\da-f-]{36}$/i.test(data.gameId ?? '') ? data.gameId : null,
         moves: game.history(), fen: game.fen(),
-        mode: text(context.mode, 20) || null, level: Number.isSafeInteger(context.level) ? context.level : null, automatic: context.automatic === true,
+        mode: text(context.mode, 20) || null, strategy: text(context.strategy, 20) || null, level: Number.isSafeInteger(context.level) ? context.level : null, automatic: context.automatic === true,
         title: text(lesson.title, 300), explanation: text(lesson.explanation, 10000), question: text(lesson.question, 1000),
         // "not": the message missed; "somewhat": understood, but it could be more educational.
         rating: data.rating === 'somewhat' ? 'somewhat' : 'not',

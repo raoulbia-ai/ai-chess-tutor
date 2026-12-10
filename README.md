@@ -17,6 +17,8 @@ npm start
 
 Stockfish 15.1 is the last release with the classical evaluation, which splits a score into named terms (pawn structure, mobility, king safety, space and so on). The tutor uses those terms to decide which positional idea to name in quiet positions (an outpost, a weak pawn, a pawn break, a trade of Black's best piece). Without it, the same ideas are named in a fixed order of preference. When the game ends, the tutor reviews every move with the engine and lists the costliest ones and what to practise.
 
+Each game comes with a strategy (lib/strategy.mjs): a White set-up such as the London System or the King’s Indian Attack, picked at random and kept for three games. In quiet positions the turn comment and Show the move suggest the plan’s next move when Stockfish rates it within 0.4 of a pawn of its best move; tactics come first. The game review says how far the plan got.
+
 With Maia-3 installed, Black can be a human-like opponent: choose a rating (1100 to 1900) under "Practice opponent". Maia predicts the moves players of that rating make, so Black's mistakes are the kind you meet in real games. Reduced-strength Stockfish stays available, and is used automatically if Maia is not installed or fails.
 
 Your rating is in the ☰ menu. Each opponent shows its rating; weakened Stockfish was measured at about 1100 in 30 games against Maia 1100, 1500 and 1900. A game counts when it ends without takebacks against one opponent, and your rating moves Elo-style, starting at 1500. The scale is roughly Lichess's, not FIDE's. The record is kept in `ratings.json` (not in git). The same menu lists the piece values, which the tutor also uses when it counts trades.
