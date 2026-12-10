@@ -73,3 +73,22 @@ test('a quiet rook move names the least active pieces and the file that may open
   assert.match(levels[1], /if they trade, the c-file opens/);
   assert.match(levels[2], /^• Rc1 puts your rook on the c-file behind your pawn on c4/);
 });
+
+// Feedback 831880c3: the comment said to develop a bishop while Show the move gave a knight move.
+test('when the comment’s plan is carried out by a move close to the best, Show the move shows that move', async () => {
+  const moves = 'd4 d5 c4 c6 e3 Nf6 Nc3 Bf5 Nf3 e6';
+  const { lesson } = await hint(moves);
+  const turn = await lessonFor({ mode: 'turn', moves: moves.split(' ') });
+  if (/still at home/.test(turn.lesson.explanation)) {
+    assert.match(lesson.explanation, /• B[a-h]\d develops your bishop\. The engine’s first choice, \w+, is/);
+  } else assert.doesNotMatch(lesson.explanation, /still at home/);
+});
+
+// Feedback 267bf372: a pawn attacked by a pawn was counted as lost, with no word on why the knight move leaves it.
+test('counter-pressure on an attacked pawn says what happens if Black takes it', async () => {
+  const { levels } = await hint('d4 d5 c4 c6');
+  if (/Put the question to Black’s pawn on d5/.test(levels[1])) {
+    assert.match(levels[1], /Black can take it\. Why you can leave your pawn on c4: if Black takes it \(3…dxc4\)/);
+    assert.doesNotMatch(levels[1], /defenders: the attackers win the count/);
+  }
+});

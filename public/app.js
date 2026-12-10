@@ -40,6 +40,15 @@ let takebacks = [], opponentsUsed = [], ratingResult = null;
 let selected = null, busy = false, demo = null, autoplay = false, playbackToken = 0, lastText = '';
 let pendingSupport = 'none', lastLesson = null, lastContext = {};
 let finishSpeech = null;
+// The game's strategy: one picked at random and kept for three games, then another. The plans themselves come from
+// the server (lib/strategy.mjs); the tutor follows the one named in each request.
+const strategyKey = 'chess-tutor-strategy-v1', gamesPerStrategy = 3;
+let strategies = [], strategy = null;
+try {
+  const savedPlan = JSON.parse(localStorage.getItem(strategyKey));
+  if (savedPlan && typeof savedPlan.id === 'string') strategy = { id: savedPlan.id, games: Number.isSafeInteger(savedPlan.games) ? savedPlan.games : 0,
+    counted: Array.isArray(savedPlan.counted) ? savedPlan.counted.filter(id => typeof id === 'string').slice(-10) : [] };
+} catch { /* A new plan is picked. */ }
 let sessionController = new AbortController();
 let started = false;
 let checkpoint = null;
@@ -121,10 +130,53 @@ function commitMove(move) {
   });
   if (game.isGameOver()) reportResult();
 }
+function saveStrategy() { try { localStorage.setItem(strategyKey, JSON.stringify(strategy)); } catch { /* Kept for this tab only. */ } }
+const currentPlan = () => strategies.find(plan => plan.id === strategy?.id) ?? null;
+// Which of the three games this one is with the plan.
+const planGame = () => Math.min(gamesPerStrategy, strategy.games + (strategy.counted.includes(gameId) ? 0 : 1));
+// A game counts toward the three once it ends, or when you start another after ten moves of your own.
+function countGame() {
+  if (!strategy || !started || strategy.counted.includes(gameId)) return;
+  if (!game.isGameOver() && game.history({ verbose: true }).filter(move => move.color === 'w').length < 10) return;
+  strategy = { ...strategy, games: strategy.games + 1, counted: [...strategy.counted, gameId].slice(-10) };
+  saveStrategy();
+}
+// Before a new game: keep the plan until it has had its three games, then pick another at random.
+function nextStrategy() {
+  if (!strategies.length || (currentPlan() && strategy.games < gamesPerStrategy)) return;
+  const others = strategies.filter(plan => plan.id !== strategy?.id);
+  const pool = others.length ? others : strategies;
+  strategy = { id: pool[Math.floor(Math.random() * pool.length)].id, games: 0, counted: [] };
+  saveStrategy();
+}
+function renderPlan() {
+  const plan = currentPlan();
+  $('plan-box').hidden = !plan || !started;
+  if (!plan) return;
+  $('plan-name').textContent = plan.name;
+  $('plan-count').textContent = `game ${planGame()} of ${gamesPerStrategy}`;
+}
+function showStrategy() {
+  const plan = currentPlan();
+  if (!plan) return;
+  $('strategy-count').textContent = `YOUR PLAN · GAME ${planGame()} OF ${gamesPerStrategy}`;
+  $('strategy-title').textContent = plan.name;
+  $('strategy-summary').textContent = plan.summary;
+  $('strategy-setup').replaceChildren(...plan.setup.map(step => {
+    const item = document.createElement('li'), move = document.createElement('strong');
+    move.textContent = step.move;
+    item.append(move, ` ${step.why}`);
+    return item;
+  }));
+  $('strategy-aim').textContent = plan.aim;
+  if (!$('strategy').open) $('strategy').showModal();
+}
+$('plan-info').onclick = showStrategy;
 // Counts a finished game toward your rating (the server decides whether it is rated) and keeps the outcome
 // for the game review.
 function reportResult() {
   if (!started) return;
+  countGame();
   const session = gameId;
   api('rating', { gameId, moves: game.history(), opponents: opponentsUsed, takebacks: takebacks.length })
     .then(data => {
@@ -221,7 +273,7 @@ function leadLesson() {
     }
     if (!(gameReview?.gameId === gameId && gameReview.length === length)) {
       const request = gameReview = { gameId, length, lesson: null };
-      api('tutor', { mode: 'summary', moves: game.history(), takebacks: takebacks.slice(-40) })
+      api('tutor', { mode: 'summary', moves: game.history(), takebacks: takebacks.slice(-40), strategy: currentPlan()?.id })
         .then(data => { request.lesson = { ...data.lesson, title }; })
         .catch(() => { request.lesson = fallback; })
         .finally(() => { if (gameReview === request && game.isGameOver() && !demo) leadLesson(); });
@@ -276,6 +328,7 @@ function renderControls() {
   $('demo-controls').hidden = !demo; $('demo-banner').hidden = !demo;
 }
 function render() {
+  renderPlan();
   const display = demo ? new Chess(demo.index === 0 ? demo.root : demo.steps[demo.index - 1].fen) : game;
   const playedMoves = game.history({ verbose: true });
   const rootIndex = demo ? playedMoves.findIndex(move => move.before === demo.root) : -1;
@@ -397,9 +450,9 @@ async function tutor(mode, extra = {}, automatic = false) {
   if (!started || busy || demo || $('independent').checked) return;
   const session = gameId, shownBefore = lastText;
   setBusy(true, mode === 'demonstrate' ? 'Preparing a short, narrated continuation…' : 'Your tutor is studying the engine analysis…'); error();
-  const request = { mode, automatic, focus: learningFocus(), ...extra };
+  const request = { mode, automatic, focus: learningFocus(), strategy: currentPlan()?.id, ...extra };
   const requestSequence = logHistory('tutor-request', request);
-  const context = { mode, automatic, requestSequence };
+  const context = { mode, automatic, requestSequence, strategy: request.strategy };
   try {
     const data = await api('tutor', { moves: game.history(), ...request });
     if (session !== gameId) return;
@@ -459,7 +512,7 @@ $('feedback-form').onsubmit = async event => {
   $('feedback-send').disabled = true;
   try {
     await api('feedback', { gameId, moves: game.history(), rating: feedbackRating, comment: $('feedback-comment').value,
-      context: { mode: lastContext.mode, level: lastContext.level, automatic: lastContext.automatic },
+      context: { mode: lastContext.mode, level: lastContext.level, automatic: lastContext.automatic, strategy: lastContext.strategy },
       lesson: { title: $('lesson-title').textContent, explanation: $('explanation').textContent, question: $('question').hidden ? '' : $('question').textContent } });
     $('feedback-form').hidden = true; status.textContent = 'Sent. Ask Claude to review the feedback, and this message will be looked at.';
   } catch (e) {
@@ -577,7 +630,7 @@ function resetSession(clearProgress = false, begin = false) {
   sessionController.abort(); sessionController = new AbortController(); stopPlayback();
   if ($('promotion').open) $('promotion').close();
   game = new Chess(); started = begin;
-  if (started) logHistory('start');
+  if (started) logHistory('start', currentPlan() ? { strategy: currentPlan().id } : '');
   if (clearProgress) records = [];
   demo = null; selected = null; support = 'none'; pendingSupport = 'none'; lastLesson = null; lastText = '';
   takebacks = []; opponentsUsed = []; ratingResult = null;
@@ -590,7 +643,9 @@ $('new-game').onclick = () => {
 };
 $('start-game').onclick = () => {
   if (started && (game.history().length || busy || demo) && !confirm('Restart this game and lesson? Your learning progress will be kept.')) return;
+  countGame(); nextStrategy();
   resetSession(false, true);
+  showStrategy();
 };
 $('retry-opponent').onclick = opponent;
 if (!('speechSynthesis' in window)) for (const id of ['voice', 'replay', 'pause-voice', 'speed']) $(id).disabled = true;
@@ -645,6 +700,10 @@ window.addEventListener('pagehide', stopPlayback);
 const opponentKey = 'chess-tutor-opponent';
 $('opponent').onchange = () => { try { localStorage.setItem(opponentKey, $('opponent').value); } catch { /* Not remembered. */ } };
 fetch('/api/status').then(r => r.json()).then(s => {
+  strategies = Array.isArray(s.strategies) ? s.strategies : [];
+  // A game already under way keeps the plan it has; one started before the plans arrived gets one now.
+  if (!currentPlan()) nextStrategy();
+  renderPlan();
   const list = s.opponents ?? [];
   if (!list.length) return;
   // Each opponent with its strength, so you always know whom you are playing.
