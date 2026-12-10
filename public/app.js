@@ -24,6 +24,11 @@ mobileLayout.addEventListener('change', positionTutorComment);
 const symbols = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
 const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const storageKey = 'chess-understood-v1';
+// Parked features: switched off to keep the tutor card simple, but kept working so they can come back.
+// Set a flag to true to show its button again; nothing else needs to change. See CLAUDE.md, "Parked features".
+//   reviewMove: "Review my move" replays your last move against the engine's choice (server mode 'review').
+//   assessOpponent: "Assess opponent's move" explains Black's last move and a plan (server mode 'assess').
+const features = { reviewMove: false, assessOpponent: false };
 let game = new Chess(), records = [], gameId = crypto.randomUUID(), support = 'none';
 // Hints come in levels for one position: questions, then the answer and a rule, then the move.
 let hintState = { fen: null, level: 0 }, gameReview = null, commented = null;
@@ -255,6 +260,7 @@ function renderControls() {
   $('start-game').textContent = started ? 'Restart game' : 'Start game';
   for (const id of ['hint', 'ask-button', 'ask']) $(id).disabled = unavailable || $('independent').checked;
   const canReview = checkpoint ? !busy && !demo : !unavailable && game.history().length >= 2;
+  $('review').hidden = !features.reviewMove; $('assess').hidden = !features.assessOpponent;
   $('review').disabled = !canReview || $('independent').checked;
   $('assess').disabled = unavailable || $('independent').checked || game.history().length < 2;
   $('undo').disabled = busy || Boolean(demo) || Boolean(checkpoint) || !game.history().length;
@@ -559,7 +565,7 @@ $('voice').onchange = () => { stopPlayback(); if (demo) playSequence(); else if 
 $('replay').onclick = () => { stopPlayback(); if (demo) { demo.index = 0; renderDemo(); playSequence(); } else { $('voice').checked = true; speak(lastText); } };
 $('pause-voice').onclick = () => { if (speechSynthesis.paused) { speechSynthesis.resume(); $('pause-voice').textContent = 'Pause voice'; } else { speechSynthesis.pause(); $('pause-voice').textContent = 'Resume voice'; } };
 $('speed').onchange = () => { const resume = autoplay; stopPlayback(); if (demo && resume) playSequence(); else if ($('voice').checked) speak(lastText); };
-$('independent').onchange = () => { stopPlayback(); save(); render(); showLesson({ title: $('independent').checked ? 'Try it on your own.' : 'Your tutor is back.', explanation: $('independent').checked ? 'Hints and reviews are off. Check your opponent’s threats, then choose a move. Any help already received on this position still counts as assistance.' : 'Each comment now includes where to look and why. Press Show the move, review your move, or assess Black’s reply.', question: '', steps: [] }); };
+$('independent').onchange = () => { stopPlayback(); save(); render(); showLesson({ title: $('independent').checked ? 'Try it on your own.' : 'Your tutor is back.', explanation: $('independent').checked ? 'Hints are off. Check your opponent’s threats, then choose a move. Any help already received on this position still counts as assistance.' : 'Each comment now includes where to look and why. Press Show the move when you want the answer.', question: '', steps: [] }); };
 $('undo').onclick = () => { if (busy || demo) return; stopPlayback(); if (game.turn() === 'w') undoMove(); undoMove(); support = 'requested'; selected = null; save(); render(); showLesson({ title: 'Try that decision again.', explanation: 'Your original attempt remains in your practice history. This retry counts as assisted practice.', question: '', steps: [] }); };
 function resetSession(clearProgress = false, begin = false) {
   checkpoint = null;
