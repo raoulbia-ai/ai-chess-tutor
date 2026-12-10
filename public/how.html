@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="theme-color" content="#f5f3ed"><title>How it works — Chess, understood</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><a class="brand" href="/">♘ <span>chess, understood<span class="brand-dot">.</span></span></a><a class="back-link" href="/">← Back to the board</a></header>
+<main class="how">
+  <p class="eyebrow">HOW IT WORKS</p>
+  <h1>A chess engine, explained in plain words.</h1>
+  <p class="lead">Every comment, hint and warning here comes from Stockfish, one of the strongest chess engines, and from checks on the actual board. There is no AI chatbot writing the text.</p>
+
+  <h2>After each move</h2>
+  <p>When Black replies, Stockfish looks about 16 half-moves ahead from the new position. The tutor then picks the one thing that matters most right now, roughly in this order:</p>
+  <ul>
+    <li>a checkmate on the board, a check, or a threat to win material</li>
+    <li>a mistake Black just made that you can punish</li>
+    <li>a mistake in your own last move, and how Black can use it</li>
+    <li>a recapture, pin or fork</li>
+    <li>in a quiet position, a plan: develop, castle, open a file, use an outpost, attack a weak pawn</li>
+  </ul>
+  <p>Under “Before you move” you get the questions a strong player asks: what is attacked, what can be won, what Black is threatening. The answer and the rule behind it come next. The move itself only appears if you press <strong>Show the move</strong>, along with Black’s best reply and a tempting move that doesn’t work.</p>
+
+  <h2>Why not an AI chatbot?</h2>
+  <p>An earlier version had a language model write the comments. It often missed the important thing, and sometimes described pieces or threats that weren’t there. On 136 positions from real games, the engine-built comments spotted Black’s blunders 45% of the time, against 5% for the model. They spotted the player’s own mistakes 95% of the time, against 0%. Because every sentence comes from the board, a comment can’t name a piece that isn’t there. The trade-off is that the wording repeats itself more than a person’s would.</p>
+
+  <h2>Your opponent</h2>
+  <p>Pick an opponent above the board. The <strong>human-like</strong> opponents (1100 to 1900) are Maia, a neural network trained on online games to predict what people play. It plays the moves real players of that rating tend to play, so its mistakes are the ones you will meet in your own games. <strong>Stockfish, reduced strength</strong> plays at about 1100. Its mistakes are more random: strong moves mixed with odd blunders.</p>
+
+  <h2>Ways to practise</h2>
+  <ul>
+    <li><strong>A warning before Black replies.</strong> If your move loses material or allows a forced mate, the tutor shows the line and offers to let you try another move.</li>
+    <li><strong>↶ Try my last move again</strong> takes back your move so you can look for a better one.</li>
+    <li><strong>Unassisted practice</strong> turns the comments and hints off. Each move you make on your own is compared with the engine’s choice, and the results appear under “Your learning”.</li>
+    <li><strong>Read aloud</strong> uses your browser’s voice, so you can keep your eyes on the board.</li>
+  </ul>
+
+  <h2>After the game</h2>
+  <p>When the game ends, the engine goes over every move and lists the ones that cost you the most, with what to practise next. A game played to the end against one opponent without takebacks counts toward your rating (in the ☰ menu). Hints and comments don’t stop a game from counting.</p>
+
+  <h2>What is saved</h2>
+  <p>Your rating and a log of your games are kept on this server. The counts under “Your learning” stay in this browser. If you mark a comment “Not helpful”, the position and your note go to the developer, so that comment can be improved.</p>
+
+  <h2>Credits</h2>
+  <p>Analysis by <a href="https://stockfishchess.org">Stockfish</a> (GPL-3.0). Human-like opponent by <a href="https://github.com/CSSLab/maia3">Maia</a> (AGPL-3.0), from the University of Toronto’s Computational Social Science Lab. Move rules by <a href="https://github.com/jhlywa/chess.js">chess.js</a>. The app’s own <a href="https://github.com/raoulbia-ai/ai-chess-tutor">source code</a> is MIT-licensed.</p>
+  <p><a class="back-link" href="/">← Back to the board</a></p>
+</main>
+</body></html>

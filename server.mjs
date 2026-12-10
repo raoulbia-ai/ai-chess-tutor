@@ -12,7 +12,7 @@ try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } ca
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
 const files = new Map([
   ['/favicon.svg', ['public/favicon.svg', 'image/svg+xml']],
-  ['/', ['public/index.html', 'text/html']], ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/', ['public/index.html', 'text/html']], ['/how', ['public/how.html', 'text/html']], ['/app.js', ['public/app.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']], ['/chess.js', ['node_modules/chess.js/dist/esm/chess.js', 'text/javascript']],
 ]);
 const cache = new Map();

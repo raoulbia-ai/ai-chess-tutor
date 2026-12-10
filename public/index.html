@@ -2,7 +2,7 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="theme-color" content="#f5f3ed"><title>Chess, understood — your practice board</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
 <body>
-<header><a class="brand" href="/">♘ <span>chess, understood<span class="brand-dot">.</span></span></a><span class="header-note">A little practice. A better next move.</span><button id="open-menu" class="quiet menu-button" aria-label="Menu: your rating and piece values" title="Your rating and piece values">☰</button><button id="new-game" class="quiet" title="Reset the board, tutor and saved learning progress">Reset tutor</button></header>
+<header><a class="brand" href="/">♘ <span>chess, understood<span class="brand-dot">.</span></span></a><span class="header-note">A little practice. A better next move.</span><button id="open-menu" class="quiet menu-button" aria-label="Menu: your rating, piece values and how the app works" title="Your rating, piece values and how the app works">☰</button><button id="new-game" class="quiet" title="Reset the board, tutor and saved learning progress">Reset tutor</button></header>
 <main>
   <div class="intro"><div><p class="eyebrow">YOUR PRACTICE BOARD</p><h1>Learn the reason behind the move.</h1></div><span class="pill" id="phase">Opening practice</span></div>
   <div class="workspace">
@@ -52,6 +52,7 @@
     <tr><td>♖</td><th>Rook</th><td>5</td></tr><tr><td>♕</td><th>Queen</th><td>9</td></tr><tr><td>♔</td><th>King</th><td>cannot be traded</td></tr>
   </tbody></table>
   <p class="values-note">A trade is even when both pieces are worth the same, like a bishop for a knight. Giving a bishop or knight for a rook is called winning the exchange: you are 2 points up. The +number beside the captured pieces shows who is ahead. These values are a guide: a well-placed piece can be worth more.</p>
+  <p class="menu-link"><a href="/how">How this app works →</a></p>
 </dialog>
 <dialog id="promotion"><form method="dialog"><h2>Promote your pawn</h2><p>Choose a piece.</p><div class="button-row"><button value="q">Queen</button><button value="r">Rook</button><button value="b">Bishop</button><button value="n">Knight</button></div></form></dialog>
 </body></html>
