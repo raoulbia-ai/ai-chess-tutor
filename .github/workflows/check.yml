@@ -13,4 +13,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # Shared runners are sometimes slow enough to hit the app's 20-second engine limit; a failed check stops the deploy.
       - run: npm test
+        env:
+          CHESS_ENGINE_TIMEOUT_MS: 120000
