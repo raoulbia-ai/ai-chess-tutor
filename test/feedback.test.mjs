@@ -3,7 +3,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { lessonFor } from '../lib/lesson.mjs';
 import { stopEngine } from '../lib/engine.mjs';
-import { stopClassical } from '../lib/positional.mjs';
+import { classicalAvailable, stopClassical } from '../lib/positional.mjs';
 
 after(() => { stopEngine(); stopClassical(); });
 const turn = async moves => (await lessonFor({ mode: 'turn', moves: moves.split(' ') })).lesson.explanation;
@@ -97,7 +97,8 @@ test("a pawn move next to your own pieces supports them rather than controls the
   const text = await hint('d4 h6 e3 a6 Nc3 e6 Nf3 Be7 e4 d5 Bd3 Nf6 e5 Nfd7 a3 O-O O-O f5 Ne2 b6 Nf4 Nc5 dxc5 Nd7 Nxe6 Qe8 Nxf8 Nxf8 c6 Bc5 b4 Be7 Nd4 Qf7 h4 Bxh4 f4 b5');
   assert.doesNotMatch(text, /controls d4/);
 });
-test('plan advice that repeats last turn’s idea says why it repeats', async () => {
+// The repeated plan is found with the locally built classical engine (.engines/, not in git), so CI skips this.
+test('plan advice that repeats last turn’s idea says why it repeats', { skip: !classicalAvailable() && 'needs the classical engine in .engines/' }, async () => {
   const text = await turn('d4 g6 e3 Bg7 Nf3 d6 Nc3 Nc6 Bd3 Bd7 h3 Nf6');
   assert.match(text, /same (advice|idea) as last turn/);
 });

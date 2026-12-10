@@ -2,6 +2,8 @@
 
 See README.md for setup, commands and the release checklist. Run `npm run check` and `npm test` before committing.
 
+The running app is served from a separate checkout that deploy/deploy.sh fast-forwards to main once CI passes (README, "Deploying"). Pushing to main is therefore a deploy, and restarting the service does not pick up edits made here. Never edit, commit in, or reset the serving checkout.
+
 ## Parked features
 
 These features were removed from the UI on 2026-12-10 to keep the tutor card simple. Their code is intact and still works, so they can be brought back by flipping a flag. Do not delete this code as "dead" without asking the user.

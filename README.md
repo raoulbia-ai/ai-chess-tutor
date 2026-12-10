@@ -25,7 +25,7 @@ Supply your own OPENAI_API_KEY_CHESS_TUTOR in .env, then open http://127.0.0.1:3
 
 ## Public and private files
 
-Share package.json, package-lock.json, server.mjs, lib/, public/, the required skills/chess-tutoring/SKILL.md, .env.example, .gitignore, this README, and .github/workflows/check.yml. The teaching guide is loaded by the application at startup; omitting it without changing the app breaks startup.
+Share package.json, package-lock.json, server.mjs, lib/, public/, the required skills/chess-tutoring/SKILL.md, .env.example, .gitignore, this README, .github/workflows/check.yml and deploy/. The teaching guide is loaded by the application at startup; omitting it without changing the app breaks startup.
 
 Keep .env files, credentials, node_modules, game-history.txt, chess-tutor-research.md, logs, and machine-specific tooling private. .gitignore excludes these files. Ignore rules do not remove files already committed: inspect the staged diff before every commit and inspect existing history before first publication.
 
@@ -35,14 +35,20 @@ Use one canonical GitHub repository and a local working copy. Do not maintain in
 
 1. Before starting work, pull the latest main with git pull --ff-only from a clean working tree.
 2. Create a feature branch for one change. Keep secrets and local records out of commits.
-3. Run npm run check. It checks JavaScript syntax; no automated test suite is configured.
+3. Run npm run check, which checks JavaScript syntax, and npm test. CI runs both on every push and pull request. Tests that need the locally built engines in .engines/ are skipped where those are missing, as on CI.
 4. Run npm start and manually check starting a game, a legal move and Black reply, hints, undo, and history saving. Tutor checks require your own model credentials.
 5. Review git diff and the staged file list. Push the feature branch and open a pull request when ready to share it.
 6. Merge after review and passing CI, then update the local main before starting the next change.
 
 These are contributor instructions, not authorization for an assistant to commit, push, switch branches, or publish without the owner's approval.
 
-Before the first publication, inspect the destination repository and compare any existing Spark/exported code. Preserve existing history; do not force push or overwrite an existing app. For the maintainer, deploy reviewed main commits to the DGX Spark service after local verification. Keep runtime configuration and history on the host.
+Before the first publication, inspect the destination repository and compare any existing Spark/exported code. Preserve existing history; do not force push or overwrite an existing app. Keep runtime configuration and history on the host.
+
+## Deploying
+
+A host serves the app from its own checkout of this repository, separate from any checkout used for editing. deploy/deploy.sh, run every five minutes by the systemd user timer in deploy/, fetches main over HTTPS and fast-forwards that checkout to the newest commit once its GitHub checks have passed. It reinstalls dependencies when package.json or package-lock.json changed, restarts the service and checks that it answers; if not, it goes back to the previous commit. It needs no GitHub credentials, and nothing on GitHub can reach the host. So pushing to main deploys, after CI passes. The comments in deploy/ explain installing the units and the settings.
+
+Give the serving checkout its own .env, .engines/ and records, or links to the editing checkout's copies; set CHESS_RATINGS_FILE rather than linking ratings.json, which is replaced on every save.
 
 Treat any hosted app as a separate runtime, not a second source of truth. Do not retire a working local copy until all unique changes are preserved and the replacement editing environment has been verified. Publishing this repository does not deploy an app.
 

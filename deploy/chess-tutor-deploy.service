@@ -1,0 +1,15 @@
+# Installs new commits on main into the serving checkout once their GitHub checks pass (deploy.sh).
+# Copy to ~/.config/systemd/user/ with chess-tutor-deploy.timer, adjust the paths and names below, then:
+#   systemctl --user daemon-reload && systemctl --user enable --now chess-tutor-deploy.timer
+# The user manager must keep running when you are logged out: loginctl enable-linger "$USER"
+[Unit]
+Description=Deploy chess tutor commits that passed CI
+
+[Service]
+Type=oneshot
+# The serving checkout, not the one you edit in.
+ExecStart=%h/apps/chess-tutor-live/deploy/deploy.sh
+# The directory holding the node and npm that run the app, for npm ci when dependencies change.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=CHESS_SERVICE=chess-tutor.service
+Environment=CHESS_HEALTH_URL=http://127.0.0.1:3000/api/status
