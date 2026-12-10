@@ -83,7 +83,7 @@ test('a quiet move that attacks a loose pawn is explained as a threat', async ()
 
 test('a quiet position gets a board scan with named candidates, not a general reminder', async () => {
   const { lesson } = await lessonFor({ mode: 'turn', moves: 'd4 d5 Nc3 Nf6 Nf3 Bf5 Be3 e6'.split(' ') });
-  const lines = lesson.explanation.split('\n').filter(line => line.startsWith('•'));
+  const lines = lesson.explanation.split('\n\nBefore you move:')[0].split('\n').filter(line => line.startsWith('•'));
   assert.equal(lines.length, 3);
   assert.match(lines[0], /none of your pieces can be won/);
   assert.match(lesson.explanation, /(Candidates worth comparing:\n   – Your |Start with your )/);

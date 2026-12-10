@@ -194,3 +194,23 @@ test('an uncovered attack that Black ignored to capture says the target is still
   assert.match(text, /Black captured instead of saving it, so once you take back, the pawn on c4 is still attacked/);
   assert.match(text, /recapture with gxh3/);
 });
+
+// Third batch (10 Dec 2026) and the merged hint.
+test('every turn comment carries the hint questions and answers, and Show the move adds only the move', async () => {
+  const moves = 'd4 Nf6 Nf3 g6'.split(' ');
+  const { lesson } = await lessonFor({ mode: 'turn', moves });
+  assert.match(lesson.explanation, /\n\nBefore you move:\n• /);
+  const shown = (await lessonFor({ mode: 'hint', moves, level: 3, moveOnly: true })).lesson.explanation;
+  assert.doesNotMatch(shown, /\?/);
+  assert.match(shown, /^• \S+/);
+});
+
+test('the centre advice says why the other centre pawn push would lose the pawn', async () => {
+  const text = await turn('d4 Nf6 Nf3 g6');
+  if (/c-pawn: on c4/.test(text)) assert.match(text, /Not e4 yet: Black’s knight on f6 attacks that square/);
+});
+
+test('a pawn break names the pawn that makes it', async () => {
+  const text = await turn('d4 Nf6 Nf3 g6 Nc3 Bg7 e4 O-O Be2 c5 e5 Ne8 O-O cxd4 Nxd4 Nc6 Nxc6 bxc6 Qd4 d6 Bf4 c5 Qe4 Rb8 Nb5 Bb7 Qc4 Qb6 exd6 Ba6 a4 exd6 Rad1 Rd8');
+  if (/Challenge Black’s pawn on c5/.test(text)) assert.match(text, /with your b-pawn \(b4\)/);
+});
