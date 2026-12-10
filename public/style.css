@@ -129,3 +129,4 @@ details{font-size:15px}label[for]{font-size:14px}.ask-row input{font-size:16px}#
 
 .feedback{margin:4px 0 0}.feedback-buttons{display:flex;gap:18px;flex-wrap:wrap}.feedback .feedback-open{font-size:14px;padding:6px 0;min-height:36px;color:var(--muted);font-weight:500}.feedback label[for]{margin:10px 0 6px}.feedback textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:16px;background:white;color:#263e37;resize:vertical}.feedback .button-row{margin-top:8px;justify-content:flex-start}.feedback .button-row button{flex:0 1 auto;min-height:40px;padding:8px 14px;font-size:14px}.feedback-status{font-size:14px;line-height:1.5;color:var(--muted);margin:6px 0 0}
 @media (prefers-color-scheme:dark){.feedback textarea{background:transparent;color:inherit}}
+footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}

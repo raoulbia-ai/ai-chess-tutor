@@ -28,7 +28,10 @@ const storageKey = 'chess-understood-v1';
 // Set a flag to true to show its button again; nothing else needs to change. See CLAUDE.md, "Parked features".
 //   reviewMove: "Review my move" replays your last move against the engine's choice (server mode 'review').
 //   assessOpponent: "Assess opponent's move" explains Black's last move and a plan (server mode 'assess').
-const features = { reviewMove: false, assessOpponent: false };
+//   askQuestion: "Ask about this position" answers a typed question (server mode 'question').
+// These three are the only features that call the model; with all of them off the app needs no API key.
+const features = { reviewMove: false, assessOpponent: false, askQuestion: false };
+const usesModel = features.reviewMove || features.assessOpponent || features.askQuestion;
 let game = new Chess(), records = [], gameId = crypto.randomUUID(), support = 'none';
 // Hints come in levels for one position: questions, then the answer and a rule, then the move.
 let hintState = { fen: null, level: 0 }, gameReview = null, commented = null;
@@ -260,7 +263,7 @@ function renderControls() {
   $('start-game').textContent = started ? 'Restart game' : 'Start game';
   for (const id of ['hint', 'ask-button', 'ask']) $(id).disabled = unavailable || $('independent').checked;
   const canReview = checkpoint ? !busy && !demo : !unavailable && game.history().length >= 2;
-  $('review').hidden = !features.reviewMove; $('assess').hidden = !features.assessOpponent;
+  $('review').hidden = !features.reviewMove; $('assess').hidden = !features.assessOpponent; $('ask-form').hidden = !features.askQuestion;
   $('review').disabled = !canReview || $('independent').checked;
   $('assess').disabled = unavailable || $('independent').checked || game.history().length < 2;
   $('undo').disabled = busy || Boolean(demo) || Boolean(checkpoint) || !game.history().length;
@@ -670,4 +673,5 @@ async function openMenu() {
 $('open-menu').onclick = openMenu;
 $('close-menu').onclick = () => $('menu').close();
 $('menu').onclick = event => { if (event.target === $('menu')) $('menu').close(); };
-fetch('/api/status').then(r => r.json()).then(s => { $('connection').textContent = s.configured ? '● Tutor configured' : 'Key needed'; if (!s.configured) error('Add the API key to .env and restart the server.'); }).catch(() => { $('connection').textContent = 'Server unavailable'; });
+// Only the parked model features need a key; without them the tutor is ready whatever .env holds.
+fetch('/api/status').then(r => r.json()).then(s => { const ready = s.configured || !usesModel; $('connection').textContent = ready ? '● Tutor ready' : 'Key needed'; if (!ready) error('Add the API key to .env and restart the server.'); }).catch(() => { $('connection').textContent = 'Server unavailable'; });

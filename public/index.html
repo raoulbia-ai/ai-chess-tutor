@@ -33,13 +33,14 @@
         <div id="move-feedback" class="tutor-actions" hidden><button id="retry-move" class="primary">Try another move</button><button id="keep-move">Keep my move</button></div>
         <div class="voice-controls"><label class="toggle"><input id="voice" type="checkbox"> Read aloud</label><button id="replay" class="quiet" aria-label="Replay narration">↻ Replay</button><button id="pause-voice" class="quiet">Pause voice</button><select id="speed" aria-label="Speech speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select></div>
         <div class="tutor-actions"><button id="hint">Show the move</button><button id="undo">↶ Try my last move again</button><!-- Parked: shown only when features.reviewMove / features.assessOpponent in app.js are true. See CLAUDE.md. --><button id="review" class="primary" hidden>Review my move</button><button id="assess" hidden>Assess opponent’s move</button></div>
-        <form id="ask-form"><label for="ask">Ask about this position</label><div class="ask-row"><input id="ask" maxlength="700" placeholder="Why not bring my queen out?" autocomplete="off"><button type="submit" id="ask-button" aria-label="Ask tutor">↑</button></div></form>
+        <!-- Parked: shown only when features.askQuestion in app.js is true. See CLAUDE.md. -->
+        <form id="ask-form" hidden><label for="ask">Ask about this position</label><div class="ask-row"><input id="ask" maxlength="700" placeholder="Why not bring my queen out?" autocomplete="off"><button type="submit" id="ask-button" aria-label="Ask tutor">↑</button></div></form>
       </section>
       <section class="progress-card"><div class="card-top"><span class="eyebrow">YOUR LEARNING</span><span class="local-note">Saved on this device</span></div><div class="progress-stats"><div><strong id="independent-count">0</strong><span>without commentary</span></div><div><strong id="commentary-count">0</strong><span>after routine commentary</span></div><div><strong id="assisted-count">0</strong><span>after requested help or retry</span></div></div><p id="progress-note">We’ll start with the basics and adjust the support as you play.</p><details><summary>How progress works</summary><p>Each evaluated move counts once. Requested help or a retry takes precedence over routine commentary. We compare independent moves with engine analysis. Opening and middlegame results are tracked separately. These are early practice signals, not proof of mastery or a chess rating.</p><p id="legacy-progress"></p><p id="phase-progress"></p></details></section>
     </aside>
   </div>
 </main>
-<footer>Play. Understand. Try again.<span>Stockfish analysis · AI explanations can be mistaken.</span></footer>
+<footer>Play. Understand. Try again.<span>Analysis by <a href="https://stockfishchess.org">Stockfish</a> (GPL-3.0) · human-like opponent by <a href="https://github.com/CSSLab/maia3">Maia</a> (AGPL-3.0) · <a href="https://github.com/raoulbia-ai/ai-chess-tutor">source code</a> (MIT)</span></footer>
 <dialog id="menu" class="menu-dialog" aria-labelledby="menu-title">
   <div class="menu-head"><h2 id="menu-title">Your rating</h2><button id="close-menu" type="button" class="quiet" aria-label="Close">✕</button></div>
   <p class="rating-line"><strong id="rating-value">…</strong><span id="rating-note">Loading…</span></p>

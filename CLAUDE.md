@@ -6,23 +6,32 @@ The running app is served from a separate checkout that deploy/deploy.sh fast-fo
 
 ## Parked features
 
-These features were removed from the UI on 2026-12-10 to keep the tutor card simple. Their code is intact and still works, so they can be brought back by flipping a flag. Do not delete this code as "dead" without asking the user.
+These features were removed from the UI on 2026-12-10 to keep the tutor card simple and the app free of model calls. Their code is intact and still works, so they can be brought back by flipping a flag. Do not delete this code as "dead" without asking the user.
 
-| Feature | Button (public/index.html) | Flag (public/app.js) | Server mode |
+| Feature | Element (public/index.html) | Flag (public/app.js) | Server mode |
 |---|---|---|---|
 | Review my move: replays the learner's last move and a likely reply, then the engine's preferred move from the same position | `#review` | `features.reviewMove` | `review` |
 | Assess opponent's move: explains Black's last move, what White should check now, and a plan for the next few moves | `#assess` | `features.assessOpponent` | `assess` |
+| Ask about this position: answers a typed question about the current position, fact-checked against the board (see the Ask notes below) | `#ask-form` | `features.askQuestion` | `question` |
+
+These three are the only features that call the model. With all three off, the app needs no API key: the status line in `public/app.js` shows "● Tutor ready" whatever `/api/status` reports for `configured`, through `usesModel`.
 
 How it is parked:
 
-- `public/index.html`: both buttons are still in `.tutor-actions`, with the `hidden` attribute.
-- `public/app.js`: `const features = { reviewMove: false, assessOpponent: false }` near the top. `renderControls()` sets each button's `hidden` from its flag. The click handlers (`tutor('review')`, `tutor('assess')`) and the enable/disable rules are unchanged.
-- Server side is untouched and still accepts both modes: `lib/lesson.mjs` (`tutorModes`, the `review` demonstration and the `assess` opponent move), and `lib/tutor.mjs` (`opponentAssessment()`, the assessment prompt rule, audit and fallback text).
-- `skills/chess-tutoring/SKILL.md` still has the "Assess the opponent's move" and "Review or demonstration" guidance. It is part of every tutor prompt, so leave it unless you are removing the features for good.
+- `public/index.html`: `#review` and `#assess` are still in `.tutor-actions`, and `#ask-form` is below them. All three have the `hidden` attribute.
+- `public/app.js`: `const features = { reviewMove: false, assessOpponent: false, askQuestion: false }` near the top. `renderControls()` sets each element's `hidden` from its flag. The handlers (`tutor('review')`, `tutor('assess')`, `$('ask-form').onsubmit` → `tutor('question', …)`) and the enable/disable rules are unchanged.
+- Server side is untouched and still accepts all three modes: `lib/lesson.mjs` (`tutorModes`, the `review` demonstration and the `assess` opponent move), and `lib/tutor.mjs` (`narrate()`, `opponentAssessment()`, the question and assessment prompt rules, the fact-check, rewrite and fallback text, and the legality and coverage answers for questions).
+- `skills/chess-tutoring/SKILL.md` still has the "Assess the opponent's move" and "Review or demonstration" guidance. It is part of every model prompt, so leave it unless you are removing the features for good.
 
-To bring one back: set its flag to `true` in `public/app.js`. Then:
+To bring one back: set its flag to `true` in `public/app.js`, and make sure the server has a key in `.env`. Then:
 
-- Make room in `.tutor-actions` (a two-column grid). Its slots now hold "Show the move" and "↶ Try my last move again" (`#undo`). `#assess` spans both columns (`style.css`).
-- Mention it again in the "Your tutor is back." message in `$('independent').onchange`, and put back "Hints and reviews are off" in the unassisted-practice message.
+- For Review or Assess, make room in `.tutor-actions` (a two-column grid). Its slots now hold "Show the move" and "↶ Try my last move again" (`#undo`). `#assess` spans both columns (`style.css`). Mention it again in the "Your tutor is back." message in `$('independent').onchange`, and put back "Hints and reviews are off" in the unassisted-practice message.
+- For Ask, nothing else needs to move: the form sits below `.tutor-actions` on its own.
 
-To remove one for good: delete the button, its flag and handler, its mode in `lib/lesson.mjs`, its branch in `lib/tutor.mjs`, its SKILL.md guidance, and this entry.
+Ask notes, from a review on 2026-12-10, in case it comes back:
+- Each question is sent alone. The model doesn't see the turn comment, the hint or earlier questions, so follow-ups such as "if I do as suggested" rely on guessing.
+- Moves the question names are checked for legality and coverage but not evaluated by the engine, unless they are among Stockfish's top three lines.
+- Judgements such as "White is better" are approved only by the auditor model.
+- Fixes to try first: send the last tutor message and the previous question and answer with each question, and analyse any move the question names (the way `data.candidate` works for other modes).
+
+To remove one for good: delete its element, flag and handler, its mode in `lib/lesson.mjs`, its branch in `lib/tutor.mjs`, its SKILL.md guidance, and this entry.
