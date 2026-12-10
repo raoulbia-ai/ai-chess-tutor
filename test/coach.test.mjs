@@ -70,3 +70,12 @@ test('a fork that also uncovers a line is not described as a discovered attack',
   assert.equal(discoveredLead(fen, threat), null);
   for (const other of threat.others ?? []) assert.equal(discoveredLead(fen, other), null);
 });
+
+test('the options name the captured piece’s square, and a sentence never capitalises a pawn move', async () => {
+  const options = await lessonFor({ mode: 'turn', moves: 'd4 e6 Nc3 Nc6 e3 Nf6 Nf3 Be7 e4 Rb8 d5 Nb4 a3 Na6 dxe6 fxe6 e5 Ng4 Qd4 h5 h3 Nh6 Bxh6 d5 Bxg7 c5 Qd3 Rf8 Qg6+ Kd7 Bb5+ Kc7 Ng5 Rg8'.split(' ') });
+  assert.doesNotMatch(options.lesson.explanation, /on \d\+/);
+  assert.match(options.lesson.explanation, /take Black’s pawn on e6/);
+  const stronger = await lessonFor({ mode: 'turn', moves: 'd4 Nc6 Bf4 h5 e3 Nf6'.split(' ') });
+  assert.match(stronger.lesson.explanation, /\be4 was stronger/);
+  assert.doesNotMatch(stronger.lesson.explanation, /E4/);
+});

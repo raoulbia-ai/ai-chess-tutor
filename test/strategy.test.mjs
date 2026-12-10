@@ -1,7 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { boardFacts, planMoves, planReview, strategyCatalogue, strategyChoice, strategyId, stepStatus } from '../lib/strategy.mjs';
+import { boardFacts, planMoves, planOff, planReview, strategyCatalogue, strategyChoice, strategyId, stepStatus, waitReason } from '../lib/strategy.mjs';
 import { lessonFor } from '../lib/lesson.mjs';
 import { stopEngine } from '../lib/engine.mjs';
 
@@ -99,4 +99,49 @@ test('only Black moves that do not simply lose the piece are named as chasers', 
   const facts = boardFacts(fen, new Chess(fen).move('Bd3'));
   assert.match(facts, /^Here, on d3 your bishop controls e4 and reaches 10 squares instead of 5\. Black could attack it there with …c4:/);
   assert.doesNotMatch(facts, /…Ne5/);
+});
+
+// The plan adapts to Black's moves: a reason whose premise is gone is not given, and the comment says which Black
+// move changed it.
+test('after …Kd7 the plan does not send your bishop at a castled king that is not coming', async () => {
+  const { lesson } = await lessonFor({ mode: 'turn', moves: 'd4 c6 Bf4 b6 e3 d6 Nf3 Nf6 c3 Kd7'.split(' '), strategy: 'london' });
+  assert.match(lesson.explanation, /bring your light-squared bishop to d3\..* Why it belongs to the plan, after Black’s …Kd7: Black’s king is on d7 and cannot castle short, so h7 is no target/);
+  assert.doesNotMatch(lesson.explanation, /once Black castles short/);
+});
+
+test('plan reasons read the board: Black’s pawn on c5, Black’s bishop on the d3 diagonal', () => {
+  const choiceFor = async (moves, best, cp) => {
+    const fen = fenAfter(moves);
+    return (await strategyChoice(fen, analysisOf(fen, [[best, cp]]), 'london')).choice;
+  };
+  return Promise.all([
+    choiceFor('d4 d5 Bf4 Nf6 e3 c5 Nf3 Nc6', 'c3', 30).then(c => assert.match(c.text, /Why it belongs to the plan: Black’s pawn on c5 is hitting your pawn on d4: with c3, if Black takes on d4 you take back with a pawn/)),
+    choiceFor('d4 d5 Bf4 Nf6 e3 Bf5 Nf3 e6 c3 Bd6', 'Bd3', 30).then(c => assert.match(c.text, /Black’s bishop on f5 is on the same diagonal: on d3 your bishop contests it/)),
+  ]);
+});
+
+test('a skipped set-up step says what goes wrong, from the engine’s line', () => {
+  const fen = fenAfter('d4 Nc6 Bf4 h5');
+  const move = new Chess(fen).move('e3');
+  const reply = new Chess(move.after).move('e5');
+  const skipped = { move, loss: 170, line: { steps: [{ ...move, fen: move.after }, { ...reply, fen: reply.after }] } };
+  assert.equal(waitReason(skipped), 'if you play it now, …e5 attacks your bishop on f4 (Stockfish rates it 1.7 pawns worse than the best move here)');
+});
+
+test('the plan says once that it has done its job when the queens come off', async () => {
+  const traded = 'd4 d5 Bf4 Nf6 e3 c5 c3 Qb6 Qb3 Qxb3 axb3 Nc6';
+  assert.match(planOff(fenAfter(traded), 'london'), /queens are off/);
+  const now = await lessonFor({ mode: 'turn', moves: traded.split(' '), strategy: 'london' });
+  assert.match(now.lesson.explanation, /^Your London System plan has done its job: the queens are off/);
+  const next = await lessonFor({ mode: 'turn', moves: `${traded} Nf3 e6`.split(' '), strategy: 'london' });
+  assert.doesNotMatch(next.lesson.explanation, /done its job|Your plan:/);
+});
+
+test('the London plan is off once your d-pawn is gone, the KIA h-pawn waits for a king on the kingside', () => {
+  assert.match(planOff(fenAfter('d4 e5 dxe5 d6 exd6 Bxd6'), 'london'), /d-pawn, the base of the London set-up, is gone/);
+  assert.equal(planOff(fenAfter('d4 d5'), 'london'), null);
+  const long = fenAfter('Nf3 d5 g3 Nc6 Bg2 Bg4 O-O Qd7 d3 O-O-O Nbd2 e5 e4 f6 Re1 g6');
+  assert.ok(!planMoves(long, 'kia').some(c => c.move.san === 'h4'));
+  const short = fenAfter('Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5 e4 Nc6 Re1 b5');
+  assert.ok(planMoves(short, 'kia').some(c => c.move.san === 'h4'));
 });
