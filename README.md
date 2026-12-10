@@ -48,7 +48,7 @@ Before the first publication, inspect the destination repository and compare any
 
 A host serves the app from its own checkout of this repository, separate from any checkout used for editing. deploy/deploy.sh, run every five minutes by the systemd user timer in deploy/, fetches main over HTTPS and fast-forwards that checkout to the newest commit once its GitHub checks have passed. It reinstalls dependencies when package.json or package-lock.json changed, restarts the service and checks that it answers; if not, it goes back to the previous commit. It needs no GitHub credentials, and nothing on GitHub can reach the host. So pushing to main deploys, after CI passes. The comments in deploy/ explain installing the units and the settings.
 
-Give the serving checkout its own .env, .engines/ and records, or links to the editing checkout's copies; set CHESS_RATINGS_FILE rather than linking ratings.json, which is replaced on every save.
+Give the serving checkout its own .env, .engines/ and records, or links to the editing checkout's copies; set CHESS_RATINGS_FILE rather than linking ratings.json, which is replaced on every save. A copied .engines/ runs only on the same CPU architecture and Python version, and the Maia virtual environment's scripts name the path it was built in: on another host, run the install scripts again or rewrite that path in .engines/maia-venv/bin.
 
 Treat any hosted app as a separate runtime, not a second source of truth. Do not retire a working local copy until all unique changes are preserved and the replacement editing environment has been verified. Publishing this repository does not deploy an app.
 
