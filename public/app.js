@@ -663,9 +663,11 @@ async function openMenu() {
     $('rating-note').textContent = r.games
       ? `${r.games} rated ${r.games === 1 ? 'game' : 'games'}: ${r.wins} won, ${r.draws} drawn, ${r.losses} lost${r.provisional ? '. Provisional until 10 games.' : '.'}`
       : 'No rated games yet. Everyone starts at 1500; finish a game without takebacks to begin.';
-    $('rating-recent').replaceChildren(...r.recent.map(g => {
+    // Only the latest rated game, to keep the menu short; the server sends the last eight.
+    $('rating-recent').replaceChildren(...r.recent.slice(0, 1).map(g => {
       const item = document.createElement('li');
-      item.textContent = `${g.result === 1 ? 'Won' : g.result === 0 ? 'Lost' : 'Drew'} against ${g.opponent} (${g.opponentRating}) · ${g.change >= 0 ? '+' : ''}${g.change}`;
+      const day = new Date(g.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      item.textContent = `Last rated game, ${day}: ${g.result === 1 ? 'Won' : g.result === 0 ? 'Lost' : 'Drew'} vs ${g.opponent} (${g.opponentRating}) · ${g.change >= 0 ? '+' : ''}${g.change}`;
       return item;
     }));
   } catch { $('rating-note').textContent = 'The rating could not be loaded. Is the server running?'; }
