@@ -1,7 +1,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { turnComment } from '../lib/coach.mjs';
+import { discoveredLead, turnComment } from '../lib/coach.mjs';
+import { threatsBy } from '../lib/analysis.mjs';
 import { analyse, stopEngine } from '../lib/engine.mjs';
 import { lessonFor } from '../lib/lesson.mjs';
 
@@ -59,4 +60,13 @@ test('an attack Black’s move uncovered is said once, not again as a threat', a
   assert.match(text, /^Black’s Bc7 uncovers an attack by Black’s rook on e8 on your queen on e4\. Your options:/);
   assert.doesNotMatch(text, /threatens Rxe4/);
   assert.equal(text.match(/uncovers an attack/g).length, 1);
+});
+
+// Review on PR #2: Nc4+ forks king and queen and only incidentally uncovers the rook on e8 against a defended rook.
+test('a fork that also uncovers a line is not described as a discovered attack', async () => {
+  const fen = '4r2k/8/1Q6/4n3/8/8/1K2RR2/8 w - - 0 1';
+  const threat = await threatsBy(fen, 'b', {});
+  assert.ok(threat, 'Black has a threat here');
+  assert.equal(discoveredLead(fen, threat), null);
+  for (const other of threat.others ?? []) assert.equal(discoveredLead(fen, other), null);
 });
