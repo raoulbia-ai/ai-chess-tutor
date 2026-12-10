@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import { turnComment } from '../lib/coach.mjs';
 import { analyse, stopEngine } from '../lib/engine.mjs';
+import { lessonFor } from '../lib/lesson.mjs';
 
 after(stopEngine);
 const comment = moves => {
@@ -40,4 +41,22 @@ test('a quiet opening gets a plan, not an invented threat', async () => {
 test('a pin that Black’s reply already undid is not named', async () => {
   const { explanation } = await comment('d4 d5 c4 c6 e3 Nf6 Nc3 Bf5 Nf3 e6 Bd3 Bxd3 Qxd3 Bb4 a3 Bd6 e4 dxe4 Nxe4 Nxe4 Qxe4 O-O');
   assert.doesNotMatch(explanation, /pins Black’s pawn on e6/);
+});
+
+const queensGame = 'd4 d5 c4 c6 e3 Nf6 Nc3 Bf5 Nf3 e6 Bd3 Bxd3 Qxd3 Bb4 a3 Bd6 e4 dxe4 Nxe4 Nxe4 Qxe4 O-O Bg5 Qa5+ b4 Bxb4+ Ke2 Bc3 Rab1 Nd7 Rxb7 Nf6 Bxf6 gxf6 Rb3 e5 dxe5 Bxe5 Rd1 Rfe8';
+
+// Feedback 2693e6a8: Bc7 and Bf4 were listed as two threats with no reason; both uncover the rook on e8.
+test('a discovered-attack threat is named once, by how it works, with the king behind the target', async () => {
+  const { explanation } = await comment(queensGame);
+  assert.match(explanation, /^Black threatens a discovered attack: if Black’s bishop on e5 moves \(B\w+, for example\), Black’s rook on e8 attacks your queen on e4, and it cannot step aside, because your king on e2 stands behind it on the same line\./);
+  assert.doesNotMatch(explanation, /Black also threatens B/);
+});
+
+// Feedback f02d6c92: "Bc7 uncovers an attack on your queen" and "Black threatens Rxe4, taking your queen" said the same thing.
+test('an attack Black’s move uncovered is said once, not again as a threat', async () => {
+  const lesson = await lessonFor({ mode: 'turn', moves: `${queensGame} Kf1 Bc7`.split(' ') });
+  const text = lesson.lesson.explanation;
+  assert.match(text, /^Black’s Bc7 uncovers an attack by Black’s rook on e8 on your queen on e4\. Your options:/);
+  assert.doesNotMatch(text, /threatens Rxe4/);
+  assert.equal(text.match(/uncovers an attack/g).length, 1);
 });
