@@ -20,10 +20,10 @@ How it is parked:
 
 - `public/index.html`: `#review` and `#assess` are still in `.tutor-actions`, and `#ask-form` is below them. All three have the `hidden` attribute.
 - `public/app.js`: `const features = { reviewMove: false, assessOpponent: false, askQuestion: false }` near the top. `renderControls()` sets each element's `hidden` from its flag. The handlers (`tutor('review')`, `tutor('assess')`, `$('ask-form').onsubmit` → `tutor('question', …)`) and the enable/disable rules are unchanged.
-- Server side is untouched and still accepts all three modes: `lib/lesson.mjs` (`tutorModes`, the `review` demonstration and the `assess` opponent move), and `lib/tutor.mjs` (`narrate()`, `opponentAssessment()`, the question and assessment prompt rules, the fact-check, rewrite and fallback text, and the legality and coverage answers for questions).
+- The server refuses every tutor request that would call the model unless `TUTOR_MODEL_FEATURES=on` (`needsModel()` in `lib/lesson.mjs`, checked in `server.mjs`), so a key left in `.env` cannot be spent by visitors of the public instance. The code behind them is untouched: `lib/lesson.mjs` (`tutorModes`, the `review` demonstration and the `assess` opponent move), and `lib/tutor.mjs` (`narrate()`, `opponentAssessment()`, the question and assessment prompt rules, the fact-check, rewrite and fallback text, and the legality and coverage answers for questions).
 - `skills/chess-tutoring/SKILL.md` still has the "Assess the opponent's move" and "Review or demonstration" guidance. It is part of every model prompt, so leave it unless you are removing the features for good.
 
-To bring one back: set its flag to `true` in `public/app.js`, and make sure the server has a key in `.env`. Then:
+To bring one back: set its flag to `true` in `public/app.js`, and make sure the server has a key and `TUTOR_MODEL_FEATURES=on` in `.env`. The public instance would then spend that key for anyone, so add a per-visitor limit or a sign-in first. Then:
 
 - For Review or Assess, make room in `.tutor-actions` (a two-column grid). Its slots now hold "Show the move" and "↶ Try my last move again" (`#undo`). `#assess` spans both columns (`style.css`). Mention it again in the "Your tutor is back." message in `$('independent').onchange`, and put back "Hints and reviews are off" in the unassisted-practice message.
 - For Ask, nothing else needs to move: the form sits below `.tutor-actions` on its own.
@@ -35,3 +35,7 @@ Ask notes, from a review on 2026-12-10, in case it comes back:
 - Fixes to try first: send the last tutor message and the previous question and answer with each question, and analyse any move the question names (the way `data.candidate` works for other modes).
 
 To remove one for good: delete its element, flag and handler, its mode in `lib/lesson.mjs`, its branch in `lib/tutor.mjs`, its SKILL.md guidance, and this entry.
+
+## Public instance
+
+The app is meant to be served publicly as well (chess.genaisolutions.net, through a Cloudflare Tunnel on the serving host). So: ratings live in each player's browser (`lib/rating.mjs`), the server limits requests per visitor (`limits` in `server.mjs`, keyed by `CF-Connecting-IP`), caps and prunes the game log and feedback inbox (`CHESS_RETENTION_DAYS`), and `public/privacy.html` describes what is kept. Keep that page true when you change what the app stores or sends.

@@ -1,10 +1,10 @@
 import http from 'node:http';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Chess } from 'chess.js';
 import { analyse, scoreValue } from './lib/engine.mjs';
-import { gameFrom, lessonFor, LessonRequestError } from './lib/lesson.mjs';
+import { gameFrom, lessonFor, LessonRequestError, needsModel } from './lib/lesson.mjs';
 import { maiaAvailable, maiaMove, maiaRatings } from './lib/maia.mjs';
 import { opponentList, ratingSummary, recordGame } from './lib/rating.mjs';
 import { strategyCatalogue } from './lib/strategy.mjs';
@@ -13,7 +13,8 @@ try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } ca
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
 const files = new Map([
   ['/favicon.svg', ['public/favicon.svg', 'image/svg+xml']],
-  ['/', ['public/index.html', 'text/html']], ['/how', ['public/how.html', 'text/html']], ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/', ['public/index.html', 'text/html']], ['/how', ['public/how.html', 'text/html']], ['/privacy', ['public/privacy.html', 'text/html']],
+  ['/app.js', ['public/app.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']], ['/chess.js', ['node_modules/chess.js/dist/esm/chess.js', 'text/javascript']],
 ]);
 const cache = new Map();
@@ -25,6 +26,49 @@ async function cachedAnalysis(fen, rootMove) {
   }
   return cache.get(key);
 }
+// Addresses the app is served under besides its own http:// one, such as a tailnet URL and a public domain, comma-separated.
+const publicOrigins = new Set((process.env.CHESS_PUBLIC_ORIGIN || '').split(',').map(origin => origin.trim()).filter(Boolean));
+
+// Per-visitor limits, so one visitor or script cannot keep the engine from everyone else or fill the disk.
+// Behind Cloudflare every request arrives from the local tunnel, and CF-Connecting-IP names the visitor.
+const limits = { analysis: [60, 60_000], history: [120, 60_000], feedback: [5, 600_000] };
+const counters = new Map();
+function overLimit(req, kind) {
+  const [max, windowMs] = limits[kind], now = Date.now();
+  const key = `${kind}:${req.headers['cf-connecting-ip'] || req.socket.remoteAddress}`;
+  if (counters.size > 10000) for (const [k, entry] of counters) if (entry.reset <= now) counters.delete(k);
+  let entry = counters.get(key);
+  if (!entry || entry.reset <= now) counters.set(key, entry = { count: 0, reset: now + windowMs });
+  return ++entry.count > max;
+}
+
+// The game log and the feedback inbox: capped in size, and records older than CHESS_RETENTION_DAYS (365 by default)
+// are deleted at startup and daily, as the privacy page (public/privacy.html) promises.
+const historyFile = new URL('./game-history.txt', import.meta.url), feedbackDir = new URL('./feedback/', import.meta.url);
+const feedbackFile = new URL('inbox.jsonl', feedbackDir);
+const maxBytes = { history: 50 * 2 ** 20, feedback: 5 * 2 ** 20 };
+function full(file, limit) { try { return statSync(file).size >= limit; } catch { return false; } }
+function pruneRecords() {
+  const cutoff = Date.now() - (Number(process.env.CHESS_RETENTION_DAYS) || 365) * 86_400_000;
+  const prune = (file, timeOf) => {
+    let text;
+    try { text = readFileSync(file, 'utf8'); } catch { return; }
+    const lines = text.split('\n').filter(Boolean);
+    // A line whose time cannot be read is kept: deleting it would lose data on a parsing slip.
+    const kept = lines.filter(line => !(timeOf(line) < cutoff));
+    if (kept.length === lines.length) return;
+    const temporary = new URL(`${file.pathname.split('/').at(-1)}.tmp`, file);
+    writeFileSync(temporary, kept.map(line => line + '\n').join(''), { encoding: 'utf8', mode: 0o600 });
+    renameSync(temporary, file);
+  };
+  try {
+    prune(historyFile, line => Date.parse(line.slice(1, line.indexOf(']'))));
+    prune(feedbackFile, line => { try { return Date.parse(JSON.parse(line).at); } catch { return NaN; } });
+  } catch (error) { console.error(`Could not prune old records: ${error.message}`); }
+}
+pruneRecords();
+setInterval(pruneRecords, 86_400_000).unref();
+
 let active = 0;
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store');
@@ -33,18 +77,20 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (req.method === 'GET' && url.pathname === '/api/status') return json(200, { configured: Boolean(process.env.OPENAI_API_KEY_CHESS_TUTOR || process.env.OPENAI_API_KEY || process.env.LLM_PROVIDER === 'compatible'), maia: maiaAvailable() ? maiaRatings : [], opponents: opponentList(maiaAvailable() ? maiaRatings : []), strategies: strategyCatalogue(), model: process.env.LLM_MODEL || 'gpt-4.1-mini', auditModel: process.env.LLM_AUDIT_MODEL || process.env.LLM_MODEL || 'gpt-4.1-mini' });
-    if (req.method === 'GET' && url.pathname === '/api/rating') return json(200, ratingSummary());
     if (req.method === 'GET' && files.has(url.pathname)) {
       const [file, mime] = files.get(url.pathname), content = await readFile(new URL(file, import.meta.url));
       res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' }); return res.end(content);
     }
     if (req.method !== 'POST' || !['/api/play', '/api/tutor', '/api/history', '/api/rating', '/api/feedback'].includes(url.pathname)) return json(404, { error: 'Not found.' });
-    if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}` &&
-        req.headers.origin !== process.env.CHESS_PUBLIC_ORIGIN) return json(403, { error: 'Origin rejected.' });
+    if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}` && !publicOrigins.has(req.headers.origin)) return json(403, { error: 'Origin rejected.' });
     if (!req.headers['content-type']?.startsWith('application/json')) return json(415, { error: 'JSON required.' });
-    if (active >= 3 && !['/api/history', '/api/feedback'].includes(url.pathname)) return json(429, { error: 'The tutor is busy. Please retry in a moment.' });
+    const kind = url.pathname === '/api/history' ? 'history' : url.pathname === '/api/feedback' ? 'feedback' : 'analysis';
+    if (overLimit(req, kind)) return json(429, { error: kind === 'feedback' ? 'Thanks: that is enough reports for now. Please try again later.' : 'Too many requests. Please wait a minute and retry.' });
+    if (active >= 3 && kind === 'analysis') return json(429, { error: 'The tutor is busy. Please retry in a moment.' });
+    // A rating request carries the player's record from their browser, up to 500 games.
+    const sizeLimit = url.pathname === '/api/rating' ? 160000 : 24000;
     let input = '';
-    for await (const chunk of req) { input += chunk; if (input.length > 24000) return json(413, { error: 'Request too large.' }); }
+    for await (const chunk of req) { input += chunk; if (input.length > sizeLimit) return json(413, { error: 'Request too large.' }); }
     let data, game;
     try { data = JSON.parse(input); game = gameFrom(data.moves); } catch { return json(400, { error: 'Invalid game history.' }); }
     if (url.pathname === '/api/history') {
@@ -56,7 +102,9 @@ const server = http.createServer(async (req, res) => {
         ? { ...data.note, occurredAt }
         : typeof data.note === 'string' ? data.note.slice(0, 10000) : '';
       const line = `[${new Date().toISOString()}] Game ${data.gameId} #${data.sequence} ${data.event} | ${game.history().join(' ') || '(starting position)'}${note ? ' | ' + JSON.stringify(note) : ''}\n`;
-      const file = new URL('./game-history.txt', import.meta.url);
+      const file = historyFile;
+      // A full log stops taking entries; the player's game is unaffected, so this is not an error for them.
+      if (full(file, maxBytes.history)) return json(200, { saved: false });
       try {
         if (data.retry === true) {
           const previous = readFileSync(file, { encoding: 'utf8', flag: 'a+' });
@@ -88,19 +136,28 @@ const server = http.createServer(async (req, res) => {
         rating: data.rating === 'somewhat' ? 'somewhat' : 'not',
         comment: text(data.comment, 2000).trim(),
       };
+      if (full(feedbackFile, maxBytes.feedback)) return json(503, { error: 'Reports are paused for now. Please try again later.' });
       try {
-        const dir = new URL('./feedback/', import.meta.url);
-        mkdirSync(dir, { recursive: true });
-        appendFileSync(new URL('inbox.jsonl', dir), JSON.stringify(report) + '\n', 'utf8');
+        mkdirSync(feedbackDir, { recursive: true });
+        appendFileSync(feedbackFile, JSON.stringify(report) + '\n', 'utf8');
       } catch (error) {
         return json(500, { error: `Could not save the report (${error.code || 'write error'}).` });
       }
       return json(200, { saved: true, id: report.id });
     }
+    // The rating record lives in the player's browser (lib/rating.mjs): it comes with the request, and the updated one
+    // goes back. `summaryOnly` asks for the menu's summary of a record.
+    if (url.pathname === '/api/rating' && data.summaryOnly === true) return json(200, ratingSummary(data.record));
     if (url.pathname === '/api/rating') {
       if (typeof data.gameId !== 'string' || !/^[\da-f-]{36}$/i.test(data.gameId) || !Array.isArray(data.opponents) || data.opponents.length > 10
         || !data.opponents.every(id => typeof id === 'string' && id.length <= 20) || !Number.isSafeInteger(data.takebacks) || data.takebacks < 0) return json(400, { error: 'Invalid rating request.' });
-      return json(200, { ...recordGame({ gameId: data.gameId, moves: data.moves, opponents: data.opponents, takebacks: data.takebacks }, maiaAvailable() ? maiaRatings : []), summary: ratingSummary() });
+      const result = recordGame({ gameId: data.gameId, moves: data.moves, opponents: data.opponents, takebacks: data.takebacks, record: data.record }, maiaAvailable() ? maiaRatings : []);
+      return json(200, { ...result, summary: ratingSummary(result.record) });
+    }
+    // The parked features that call a model (CLAUDE.md, "Parked features") are refused unless TUTOR_MODEL_FEATURES=on,
+    // so a key left in .env cannot be spent by visitors.
+    if (url.pathname === '/api/tutor' && process.env.TUTOR_MODEL_FEATURES !== 'on' && needsModel(data)) {
+      return json(400, { error: 'This tutor feature is switched off on this server.' });
     }
     // The game review is the one request that needs a finished game.
     if (game.isGameOver() && !(url.pathname === '/api/tutor' && data.mode === 'summary')) return json(400, { error: 'This game has ended. Start a new game to continue learning.' });

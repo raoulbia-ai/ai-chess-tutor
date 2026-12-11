@@ -203,14 +203,19 @@ function showStrategy() {
   if (!$('strategy').open) $('strategy').showModal();
 }
 $('plan-box').onclick = showStrategy;
+// Your rating record is kept on this device only: the server checks each finished game against it and sends back
+// the updated record (lib/rating.mjs). Reset tutor leaves it alone.
+const ratingKey = 'chess-tutor-rating';
+function ratingRecord() { try { return JSON.parse(localStorage.getItem(ratingKey)) ?? {}; } catch { return {}; } }
 // Counts a finished game toward your rating (the server decides whether it is rated) and keeps the outcome
 // for the game review.
 function reportResult() {
   if (!started) return;
   countGame();
   const session = gameId;
-  api('rating', { gameId, moves: game.history(), opponents: opponentsUsed, takebacks: takebacks.length })
+  api('rating', { gameId, moves: game.history(), opponents: opponentsUsed, takebacks: takebacks.length, record: ratingRecord() })
     .then(data => {
+      if (data.record) try { localStorage.setItem(ratingKey, JSON.stringify(data.record)); } catch { /* Not kept on this device. */ }
       if (session !== gameId || data.duplicate) return;
       const outcome = data.result === 1 ? 'Win' : data.result === 0 ? 'Loss' : 'Draw';
       ratingResult = { gameId: session, text: data.rated
@@ -750,11 +755,13 @@ fetch('/api/status').then(r => r.json()).then(s => {
 async function openMenu() {
   $('menu').showModal();
   try {
-    const r = await (await fetch('/api/rating')).json();
+    const response = await fetch('/api/rating', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ summaryOnly: true, moves: [], record: ratingRecord() }) });
+    const r = await response.json();
+    if (!response.ok) throw new Error(r.error);
     $('rating-value').textContent = r.games ? `${r.rating}${r.provisional ? '?' : ''}` : '1500?';
     $('rating-note').textContent = r.games
       ? `${r.games} rated ${r.games === 1 ? 'game' : 'games'}: ${r.wins} won, ${r.draws} drawn, ${r.losses} lost${r.provisional ? '. Provisional until 10 games.' : '.'}`
-      : 'No rated games yet. Everyone starts at 1500; finish a game without takebacks to begin.';
+      : 'No rated games yet. Everyone starts at 1500; finish a game without takebacks to begin. Your rating is kept in this browser only.';
     // Only the latest rated game, to keep the menu short; the server sends the last eight.
     $('rating-recent').replaceChildren(...r.recent.slice(0, 1).map(g => {
       const item = document.createElement('li');
