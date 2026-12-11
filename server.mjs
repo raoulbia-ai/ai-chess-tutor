@@ -1,13 +1,14 @@
 import http from 'node:http';
-import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, statfsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Chess } from 'chess.js';
-import { analyse, scoreValue } from './lib/engine.mjs';
+import { analyse, engineLoad, queuedSearches, scoreValue } from './lib/engine.mjs';
 import { gameFrom, lessonFor, LessonRequestError, needsModel } from './lib/lesson.mjs';
 import { maiaAvailable, maiaMove, maiaRatings } from './lib/maia.mjs';
 import { opponentList, ratingSummary, recordGame } from './lib/rating.mjs';
 import { strategyCatalogue } from './lib/strategy.mjs';
+import { full, prune } from './lib/records.mjs';
 
 try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
@@ -42,32 +43,57 @@ function overLimit(req, kind) {
   return ++entry.count > max;
 }
 
-// The game log and the feedback inbox: capped in size, and records older than CHESS_RETENTION_DAYS (365 by default)
-// are deleted at startup and daily, as the privacy page (public/privacy.html) promises.
+// The game log and the feedback inbox work as rolling windows, so they never fill the disk: records older than
+// CHESS_RETENTION_DAYS (365 by default) are deleted at startup and daily, and a file that reaches its size limit
+// loses its oldest records until it is back to 80% of it. The privacy page (public/privacy.html) promises this.
 const historyFile = new URL('./game-history.txt', import.meta.url), feedbackDir = new URL('./feedback/', import.meta.url);
-const feedbackFile = new URL('inbox.jsonl', feedbackDir);
-const maxBytes = { history: 50 * 2 ** 20, feedback: 5 * 2 ** 20 };
-function full(file, limit) { try { return statSync(file).size >= limit; } catch { return false; } }
+const feedbackFile = new URL('inbox.jsonl', feedbackDir), usageFile = new URL('./usage.jsonl', import.meta.url);
+const records = {
+  usage: { file: usageFile, maxBytes: 2 * 2 ** 20, timeOf: line => { try { return Date.parse(JSON.parse(line).hour); } catch { return NaN; } } },
+  history: { file: historyFile, maxBytes: 50 * 2 ** 20, timeOf: line => Date.parse(line.slice(1, line.indexOf(']'))) },
+  feedback: { file: feedbackFile, maxBytes: 5 * 2 ** 20, timeOf: line => { try { return Date.parse(JSON.parse(line).at); } catch { return NaN; } } },
+};
 function pruneRecords() {
-  const cutoff = Date.now() - (Number(process.env.CHESS_RETENTION_DAYS) || 365) * 86_400_000;
-  const prune = (file, timeOf) => {
-    let text;
-    try { text = readFileSync(file, 'utf8'); } catch { return; }
-    const lines = text.split('\n').filter(Boolean);
-    // A line whose time cannot be read is kept: deleting it would lose data on a parsing slip.
-    const kept = lines.filter(line => !(timeOf(line) < cutoff));
-    if (kept.length === lines.length) return;
-    const temporary = new URL(`${file.pathname.split('/').at(-1)}.tmp`, file);
-    writeFileSync(temporary, kept.map(line => line + '\n').join(''), { encoding: 'utf8', mode: 0o600 });
-    renameSync(temporary, file);
-  };
-  try {
-    prune(historyFile, line => Date.parse(line.slice(1, line.indexOf(']'))));
-    prune(feedbackFile, line => { try { return Date.parse(JSON.parse(line).at); } catch { return NaN; } });
-  } catch (error) { console.error(`Could not prune old records: ${error.message}`); }
+  for (const record of Object.values(records)) {
+    try { prune(record); } catch (error) { console.error(`Could not prune ${record.file.pathname}: ${error.message}`); }
+  }
 }
 pruneRecords();
 setInterval(pruneRecords, 86_400_000).unref();
+
+// Engine load per hour (lib/engine.mjs) for the usage report: finished hours are appended to usage.jsonl, which holds
+// only counts and wait times, so restarts and deploys do not lose the history.
+function readLines(file) { try { return readFileSync(file, 'utf8').split('\n').filter(Boolean); } catch { return []; } }
+const usageLines = () => readLines(usageFile).flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
+let lastSavedHour = usageLines().at(-1)?.hour ?? '';
+function saveUsage() {
+  const current = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString();
+  const finished = engineLoad().hours.filter(entry => entry.hour > lastSavedHour && entry.hour < current);
+  if (!finished.length) return;
+  try { appendFileSync(usageFile, finished.map(entry => JSON.stringify(entry) + '\n').join(''), 'utf8'); lastSavedHour = finished.at(-1).hour; }
+  catch (error) { console.error(`Could not save usage figures: ${error.message}`); }
+}
+setInterval(saveUsage, 600_000).unref();
+// Games per day and the most games in one hour, from the game log, for the last 30 days.
+function gameCounts() {
+  const days = new Map(), since = Date.now() - 30 * 86_400_000;
+  for (const line of readLines(historyFile)) {
+    const at = line.slice(1, line.indexOf(']')), id = line.match(/\] Game (\S+) /)?.[1];
+    if (!id || !(Date.parse(at) >= since)) continue;
+    const day = at.slice(0, 10), hour = at.slice(11, 13);
+    if (!days.has(day)) days.set(day, { games: new Set(), hours: new Map() });
+    const entry = days.get(day);
+    entry.games.add(id);
+    if (!entry.hours.has(hour)) entry.hours.set(hour, new Set());
+    entry.hours.get(hour).add(id);
+  }
+  return [...days].sort().map(([day, { games, hours }]) => ({ day, games: games.size, busiestHourGames: Math.max(...[...hours.values()].map(set => set.size)) }));
+}
+
+// For an uptime monitor: "low" when less than 10% of the app's disk is free (the README's Deploying section).
+function diskStatus() {
+  try { const { bavail, blocks } = statfsSync(fileURLToPath(new URL('.', import.meta.url))); return bavail / blocks < 0.1 ? 'low' : 'ok'; } catch { return 'unknown'; }
+}
 
 let active = 0;
 const server = http.createServer(async (req, res) => {
@@ -76,7 +102,16 @@ const server = http.createServer(async (req, res) => {
   const json = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
-    if (req.method === 'GET' && url.pathname === '/api/status') return json(200, { configured: Boolean(process.env.OPENAI_API_KEY_CHESS_TUTOR || process.env.OPENAI_API_KEY || process.env.LLM_PROVIDER === 'compatible'), maia: maiaAvailable() ? maiaRatings : [], opponents: opponentList(maiaAvailable() ? maiaRatings : []), strategies: strategyCatalogue(), model: process.env.LLM_MODEL || 'gpt-4.1-mini', auditModel: process.env.LLM_AUDIT_MODEL || process.env.LLM_MODEL || 'gpt-4.1-mini' });
+    if (req.method === 'GET' && url.pathname === '/api/status') return json(200, { disk: diskStatus(), queued: queuedSearches(), configured: Boolean(process.env.OPENAI_API_KEY_CHESS_TUTOR || process.env.OPENAI_API_KEY || process.env.LLM_PROVIDER === 'compatible'), maia: maiaAvailable() ? maiaRatings : [], opponents: opponentList(maiaAvailable() ? maiaRatings : []), strategies: strategyCatalogue(), model: process.env.LLM_MODEL || 'gpt-4.1-mini', auditModel: process.env.LLM_AUDIT_MODEL || process.env.LLM_MODEL || 'gpt-4.1-mini' });
+    // The usage report (scripts/usage.mjs), for the owner only: requests through Cloudflare always carry
+    // CF-Connecting-IP, so this answers only on the tailnet or the host itself.
+    if (req.method === 'GET' && url.pathname === '/api/usage') {
+      if (req.headers['cf-connecting-ip']) return json(404, { error: 'Not found.' });
+      saveUsage();
+      const load = engineLoad(), saved = usageLines().slice(-24 * 30);
+      return json(200, { engines: load.engines, running: load.running, queued: load.queued, disk: diskStatus(),
+        hours: [...saved, ...load.hours.filter(entry => entry.hour > (saved.at(-1)?.hour ?? ''))], games: gameCounts() });
+    }
     if (req.method === 'GET' && files.has(url.pathname)) {
       const [file, mime] = files.get(url.pathname), content = await readFile(new URL(file, import.meta.url));
       res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' }); return res.end(content);
@@ -86,7 +121,9 @@ const server = http.createServer(async (req, res) => {
     if (!req.headers['content-type']?.startsWith('application/json')) return json(415, { error: 'JSON required.' });
     const kind = url.pathname === '/api/history' ? 'history' : url.pathname === '/api/feedback' ? 'feedback' : 'analysis';
     if (overLimit(req, kind)) return json(429, { error: kind === 'feedback' ? 'Thanks: that is enough reports for now. Please try again later.' : 'Too many requests. Please wait a minute and retry.' });
-    if (active >= 3 && kind === 'analysis') return json(429, { error: 'The tutor is busy. Please retry in a moment.' });
+    // Requests beyond the engine pool wait in its queue (lib/engine.mjs) rather than being turned away; only a pile-up
+    // far beyond normal play is refused.
+    if (active >= 12 && kind === 'analysis') return json(429, { error: 'The tutor is busy. Please retry in a moment.' });
     // A rating request carries the player's record from their browser, up to 500 games.
     const sizeLimit = url.pathname === '/api/rating' ? 160000 : 24000;
     let input = '';
@@ -103,8 +140,7 @@ const server = http.createServer(async (req, res) => {
         : typeof data.note === 'string' ? data.note.slice(0, 10000) : '';
       const line = `[${new Date().toISOString()}] Game ${data.gameId} #${data.sequence} ${data.event} | ${game.history().join(' ') || '(starting position)'}${note ? ' | ' + JSON.stringify(note) : ''}\n`;
       const file = historyFile;
-      // A full log stops taking entries; the player's game is unaffected, so this is not an error for them.
-      if (full(file, maxBytes.history)) return json(200, { saved: false });
+      if (full(records.history)) prune(records.history);
       try {
         if (data.retry === true) {
           const previous = readFileSync(file, { encoding: 'utf8', flag: 'a+' });
@@ -136,7 +172,7 @@ const server = http.createServer(async (req, res) => {
         rating: data.rating === 'somewhat' ? 'somewhat' : 'not',
         comment: text(data.comment, 2000).trim(),
       };
-      if (full(feedbackFile, maxBytes.feedback)) return json(503, { error: 'Reports are paused for now. Please try again later.' });
+      if (full(records.feedback)) prune(records.feedback);
       try {
         mkdirSync(feedbackDir, { recursive: true });
         appendFileSync(feedbackFile, JSON.stringify(report) + '\n', 'utf8');

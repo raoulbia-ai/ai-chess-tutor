@@ -258,8 +258,18 @@ function failureText(e) {
   return connectionFailed(e) ? 'The connection dropped before the server answered. Your game is saved: press Retry.'
     : e.name === 'TimeoutError' ? 'The request took too long. Press Retry.' : e.message;
 }
-function setBusy(value, message = 'Thinking through the position…') {
+// A wait on the server that runs past a few seconds is explained: the engines are shared by everyone playing, so
+// say whether this move is queued behind other players' (the server's `queued` count) or just a long search.
+let slowTimer = null;
+function setBusy(value, message = 'Thinking through the position…', { server = false } = {}) {
   busy = value; $('busy').textContent = message; $('busy').hidden = !value; renderControls();
+  clearTimeout(slowTimer);
+  if (value && server) slowTimer = setTimeout(async () => {
+    const queued = await fetch('/api/status').then(r => r.json()).then(s => s.queued > 0).catch(() => false);
+    if (busy && $('busy').textContent === message) $('busy').textContent = queued
+      ? 'Lots of players right now: your move is in the queue and will be answered shortly. Your game is saved.'
+      : 'Still working: this position takes a little longer. Your game is saved.';
+  }, 6000);
 }
 async function api(route, body) {
   const response = await fetch('/api/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.any([sessionController.signal, AbortSignal.timeout(120000)]) });
@@ -454,7 +464,7 @@ async function selectSquare(square) {
 }
 async function opponent() {
   const session = gameId;
-  setBusy(true, $('opponent').value.startsWith('maia') ? 'Black is thinking…' : 'Stockfish is checking the position…'); error();
+  setBusy(true, $('opponent').value.startsWith('maia') ? 'Black is thinking…' : 'Stockfish is checking the position…', { server: true }); error();
   try {
     const result = await api('play', { moves: game.history(), opponent: $('opponent').value });
     if (session !== gameId) return;
@@ -487,7 +497,7 @@ function showLesson(lesson, event = 'tutor', context = {}, spoken = lesson.expla
 async function tutor(mode, extra = {}, automatic = false) {
   if (!started || busy || demo || $('independent').checked) return;
   const session = gameId, shownBefore = lastText;
-  setBusy(true, mode === 'demonstrate' ? 'Preparing a short, narrated continuation…' : 'Your tutor is studying the engine analysis…'); error();
+  setBusy(true, mode === 'demonstrate' ? 'Preparing a short, narrated continuation…' : 'Your tutor is studying the engine analysis…', { server: true }); error();
   const request = { mode, automatic, focus: learningFocus(), strategy: currentPlan()?.id, ...extra };
   const requestSequence = logHistory('tutor-request', request);
   const context = { mode, automatic, requestSequence, strategy: request.strategy };

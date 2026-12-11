@@ -52,6 +52,8 @@ A host serves the app from its own checkout of this repository, separate from an
 
 Give the serving checkout its own .env, .engines/ and records, or links to the editing checkout's copies; A copied .engines/ runs only on the same CPU architecture and Python version, and the Maia virtual environment's scripts name the path it was built in: on another host, run the install scripts again or rewrite that path in .engines/maia-venv/bin.
 
+For monitoring, `/api/status` reports `"disk":"ok"`, or `"low"` when under 10% of the disk is free; an uptime monitor can alert when that text is missing. To judge whether the host is big enough, run `npm run usage -- https://your-tailnet-name:8443` from any machine on the tailnet (or `npm run usage` on the host, with its PORT): it shows games per day and how long searches waited for a free engine at the busiest hour, from `/api/usage`, which answers only off Cloudflare. The game log and feedback inbox do not need watching: they are rolling windows, trimmed by age (`CHESS_RETENTION_DAYS`) and size.
+
 Treat any hosted app as a separate runtime, not a second source of truth. Do not retire a working local copy until all unique changes are preserved and the replacement editing environment has been verified. Publishing this repository does not deploy an app.
 
 ## Licensing

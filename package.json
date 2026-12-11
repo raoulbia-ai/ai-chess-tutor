@@ -6,13 +6,14 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check lib/engine.mjs && node --check lib/tutor.mjs && node --check lib/lesson.mjs && node --check lib/analysis.mjs && node --check lib/coach.mjs && node --check lib/hints.mjs && node --check lib/positional.mjs && node --check lib/summary.mjs && node --check lib/maia.mjs && node --check lib/rating.mjs && node --check lib/strategy.mjs && node --check public/app.js && node --check scripts/feedback.mjs",
+    "check": "node --check server.mjs && node --check lib/engine.mjs && node --check lib/tutor.mjs && node --check lib/lesson.mjs && node --check lib/analysis.mjs && node --check lib/coach.mjs && node --check lib/hints.mjs && node --check lib/positional.mjs && node --check lib/summary.mjs && node --check lib/maia.mjs && node --check lib/rating.mjs && node --check lib/strategy.mjs && node --check lib/records.mjs && node --check public/app.js && node --check scripts/feedback.mjs && node --check scripts/usage.mjs",
     "test": "node --test test/*.test.mjs",
     "eval:suite": "node eval/build-suite.mjs",
     "eval:run": "node eval/run.mjs",
     "eval:score": "node eval/score.mjs",
     "eval:detectors": "node eval/detectors.mjs",
-    "feedback": "node scripts/feedback.mjs"
+    "feedback": "node scripts/feedback.mjs",
+    "usage": "node scripts/usage.mjs"
   },
   "engines": {
     "node": ">=22"
