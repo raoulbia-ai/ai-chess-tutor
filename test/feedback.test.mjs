@@ -287,3 +287,23 @@ test("a search that runs long answers with the lines it has instead of failing",
   assert.equal(result.variations.length, 3);
   assert.equal(new Set(result.variations.map(v => v.steps[0].uci)).size, 3);
 });
+
+test("a threat by a pawn on a piece says the piece goes, not that Black wins a pawn", async () => {
+  const text = await turn('Nf3 d5 g3 c6 Bg2 Bf5 O-O e6 d3 h6 Nbd2 Nf6 e4 dxe4 dxe4 Bh7 e5 Nfd7 Re1 Nb6 a3 N8d7 Ne4 Be7 Nd6+ Bxd6 exd6 O-O b3 Nf6 c4 Qd7 Bd2 Rfd8 c5 Nbd5 Ne5 Qe8 b4 Nd7 f4 f6');
+  assert.match(text, /Black threatens fxe5, taking your knight on e5: even if you take back, you get only a pawn \(worth 1\) for your knight \(worth 3\)/);
+  assert.doesNotMatch(text, /winning a pawn/);
+});
+
+test("a move that gives up a guard says which guard and how", async () => {
+  const { guardLost } = await import('../lib/coach.mjs');
+  const why = (fen, san, reply) => { const white = new Chess(fen).move(san); return guardLost(white, new Chess(white.after).move(reply)); };
+  // Stands in the way of the guard.
+  assert.equal(why('r4rk1/pp1q1ppb/1npPpn1p/8/2P5/PP3NP1/5PBP/R1BQR1K1 w - - 1 17', 'Bd2', 'Qxd6'), 'your bishop on d2 now stands between your queen on d1 and your pawn on d6, so the queen no longer guards it.');
+  // Was the guard itself.
+  assert.equal(why('3rk3/8/8/8/3P4/5N2/8/4K3 w - - 0 1', 'Ng5', 'Rxd4'), 'your knight on f3 was guarding your pawn on d4, and from g5 it no longer does.');
+  // Opened the line for Black.
+  assert.equal(why('4k3/8/8/r7/8/N7/R7/4K3 w - - 0 1', 'Nc4', 'Rxa2'), 'your knight left a3, which opened the line from Black’s rook on a5 to your rook on a2.');
+  // Lost before the move too, or still guarded: your move is not the cause.
+  assert.equal(why('3rk3/8/8/8/3P4/8/8/4K1N1 w - - 0 1', 'Nh3', 'Rxd4'), '');
+  assert.equal(why('3rk3/8/8/8/3P4/4PN2/8/4K3 w - - 0 1', 'Ng5', 'Rxd4'), '');
+});

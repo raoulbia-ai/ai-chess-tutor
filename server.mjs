@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Chess } from 'chess.js';
 import { analyse, engineLoad, queuedSearches, scoreValue } from './lib/engine.mjs';
+import { guardLost } from './lib/coach.mjs';
 import { gameFrom, lessonFor, LessonRequestError, needsModel } from './lib/lesson.mjs';
 import { maiaAvailable, maiaMove, maiaRatings } from './lib/maia.mjs';
 import { opponentList, ratingSummary, recordGame } from './lib/rating.mjs';
@@ -242,6 +243,9 @@ const server = http.createServer(async (req, res) => {
               coaching = { title: 'This line loses material.', explanation: singleLoss
                 ? `After Black’s ${first.san} and your ${recapture.san}, the exchange is even. Black then plays ${followUp.san}, winning your ${names[followUp.captured]} on ${followUp.to} in this line.`
                 : `In Stockfish’s line, ${settled.map(move => (move.color === 'b' ? 'Black ' : 'White ') + move.san).join(', ')}. White comes out ${deficit} material ${deficit === 1 ? 'point' : 'points'} worse than before the line.` };
+              // Say what the move gave up, so the warning can be checked on the board and not only believed.
+              const cause = guardLost(played, first);
+              if (cause) coaching.explanation = `${played.san} lets Black take your ${names[first.captured]} on ${first.to}. Why: ${cause} ${coaching.explanation}`;
             }
           }
         }
