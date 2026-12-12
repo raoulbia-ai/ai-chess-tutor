@@ -2,6 +2,7 @@
 //   npm run feedback                 list each open report and replay it through the current code
 //   npm run feedback -- --from <ssh host>   first copy new reports from the hosted app, over the read-only login that
 //                                    deploy/feedback-ssh.sh sets up
+//   npm run feedback -- --mine <id>   remember that the browser which sent this report is the owner's (feedback/mine.json)
 //   npm run feedback -- --done <id> [note]   move a report to feedback/done.jsonl once it is dealt with
 // Hints, turn comments and the game review come from the local engine, so replaying them is free. Answers written
 // by the model are shown as reported, without a new model call.
@@ -16,6 +17,16 @@ const dir = fileURLToPath(new URL('../feedback/', import.meta.url));
 const inbox = dir + 'inbox.jsonl', done = dir + 'done.jsonl';
 const read = file => existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
 const reports = read(inbox);
+// Who sent a report, as far as the browser's random number tells: you, or sender A, B… in order of first report.
+const mineFile = dir + 'mine.json';
+const mine = new Set(existsSync(mineFile) ? JSON.parse(readFileSync(mineFile, 'utf8')) : []);
+function senderName(report) {
+  if (!report.sender) return 'sender unknown';
+  if (mine.has(report.sender)) return 'FROM YOU';
+  const all = [...read(done), ...reports].filter(r => r.sender && !mine.has(r.sender)).sort((a, b) => a.at.localeCompare(b.at));
+  const index = [...new Set(all.map(r => r.sender))].indexOf(report.sender), count = new Set(all.filter(r => r.sender === report.sender).map(r => r.id)).size;
+  return `FROM SENDER ${index < 26 ? String.fromCharCode(65 + index) : index + 1}, not known to be you (${count} report${count === 1 ? '' : 's'})`;
+}
 
 const args = process.argv.slice(2);
 if (args[0] === '--done') {
@@ -25,6 +36,14 @@ if (args[0] === '--done') {
   appendFileSync(done, JSON.stringify({ ...found[0], resolvedAt: new Date().toISOString(), note: note.join(' ') }) + '\n');
   writeFileSync(inbox, reports.filter(r => r !== found[0]).map(r => JSON.stringify(r) + '\n').join(''));
   console.log(`Moved ${found[0].id} to done.`);
+  process.exit(0);
+}
+
+if (args[0] === '--mine') {
+  const found = [...reports, ...read(done)].filter(r => args[1] && r.id.startsWith(args[1]));
+  if (found.length !== 1 || !found[0].sender) { console.error(found.length === 1 ? 'That report does not say which browser sent it.' : `"${args[1] ?? ''}" matches ${found.length} reports.`); process.exit(1); }
+  writeFileSync(mineFile, JSON.stringify([...mine.add(found[0].sender)]) + '\n');
+  console.log('Reports from that browser are now shown as yours.');
   process.exit(0);
 }
 
@@ -49,7 +68,7 @@ const numbered = moves => moves.map((m, i) => i % 2 ? m : `${i / 2 + 1}.${m}`).j
 try {
   for (const r of reports) {
     const rating = r.rating === 'somewhat' ? 'SOMEWHAT HELPFUL (understood, could teach more)' : 'NOT HELPFUL';
-    console.log(`\n=== ${r.id.slice(0, 8)}  ${rating}  ${r.at}  ${r.mode ?? 'unknown'}${r.level ? ` level ${r.level}` : ''}${r.automatic ? ' (automatic)' : ''}  ${r.mine ? 'FROM YOU' : 'not marked as yours'}`);
+    console.log(`\n=== ${r.id.slice(0, 8)}  ${rating}  ${r.at}  ${r.mode ?? 'unknown'}${r.level ? ` level ${r.level}` : ''}${r.automatic ? ' (automatic)' : ''}  ${senderName(r)}`);
     console.log(`  Moves: ${numbered(r.moves)}`);
     console.log(`  FEN:   ${r.fen}`);
     if (r.comment) console.log(`  Comment: ${r.comment}`);

@@ -554,22 +554,22 @@ for (const button of document.querySelectorAll('.feedback-open')) button.onclick
   document.querySelector('.feedback-buttons').hidden = true; $('feedback-form').hidden = false; $('feedback-comment').focus();
 };
 $('feedback-cancel').onclick = resetFeedback;
-// The owner opens /?mine=1 once in each browser they use (/?mine=0 undoes it), so their own reports can be told from
-// other players'. Nothing is sent or stored for anyone else.
-const mineKey = 'chess-tutor-mine';
-const mineParam = new URLSearchParams(location.search).get('mine');
-if (mineParam === '1' || mineParam === '0') {
-  try { if (mineParam === '1') localStorage.setItem(mineKey, '1'); else localStorage.removeItem(mineKey); } catch { /* Not remembered. */ }
-  history.replaceState(null, '', location.pathname);
-  setTimeout(() => alert(mineParam === '1' ? 'Feedback from this browser is now marked as yours.' : 'Feedback from this browser is no longer marked as yours.'));
+// A random number for this browser, made the first time a report is sent and sent only with reports, so reports from
+// one sender can be told from another's. The privacy page (public/privacy.html) describes it.
+const senderKey = 'chess-tutor-sender';
+function senderId() {
+  try {
+    let id = localStorage.getItem(senderKey);
+    if (!id) localStorage.setItem(senderKey, id = crypto.randomUUID());
+    return id;
+  } catch { return undefined; }
 }
-function isMine() { try { return localStorage.getItem(mineKey) === '1'; } catch { return false; } }
 $('feedback-form').onsubmit = async event => {
   event.preventDefault();
   const status = $('feedback-status');
   $('feedback-send').disabled = true;
   try {
-    await api('feedback', { gameId, moves: game.history(), rating: feedbackRating, comment: $('feedback-comment').value, ...(isMine() && { mine: true }),
+    await api('feedback', { gameId, moves: game.history(), rating: feedbackRating, comment: $('feedback-comment').value, sender: senderId(),
       context: { mode: lastContext.mode, level: lastContext.level, automatic: lastContext.automatic, strategy: lastContext.strategy },
       lesson: { title: $('lesson-title').textContent, explanation: $('explanation').textContent, question: $('question').hidden ? '' : $('question').textContent } });
     $('feedback-form').hidden = true; status.textContent = 'Sent, thank you. Reports like this are used to improve the tutor.';
