@@ -17,7 +17,8 @@
   tracker.dataset.autoTrack = 'false';
   tracker.dataset.doNotTrack = 'true';
   tracker.addEventListener('load', () => {
-    const payload = { website: tracker.dataset.websiteId, hostname, url: pathname };
+    const reportingPath = pathname === '/' ? '/chess' : `/chess${pathname}`;
+    const payload = { website: tracker.dataset.websiteId, hostname, url: reportingPath };
     if (document.referrer) {
       const source = new URL(document.referrer);
       if (['http:', 'https:'].includes(source.protocol) && source.hostname !== hostname) {
