@@ -9,6 +9,7 @@ import { gameFrom, lessonFor, LessonRequestError, needsModel } from './lib/lesso
 import { maiaAvailable, maiaMove, maiaRatings } from './lib/maia.mjs';
 import { opponentList, ratingSummary, recordGame } from './lib/rating.mjs';
 import { strategyCatalogue } from './lib/strategy.mjs';
+import { taughtList } from './lib/middlegame.mjs';
 import { full, prune } from './lib/records.mjs';
 
 try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -178,6 +179,8 @@ const server = http.createServer(async (req, res) => {
         gameId: /^[\da-f-]{36}$/i.test(data.gameId ?? '') ? data.gameId : null,
         moves: game.history(), fen: game.fen(),
         mode: text(context.mode, 20) || null, strategy: text(context.strategy, 20) || null, level: Number.isSafeInteger(context.level) ? context.level : null, automatic: context.automatic === true,
+        // The middlegame lessons the game had already had, so a replay (scripts/feedback.mjs) gives the same comment.
+        ...(Array.isArray(context.taught) && { taught: taughtList(context.taught).map(entry => `${entry.key}@${entry.at}`) }),
         title: text(lesson.title, 300), explanation: text(lesson.explanation, 10000), question: text(lesson.question, 1000),
         // "not": the message missed; "somewhat": understood, but it could be more educational.
         rating: data.rating === 'somewhat' ? 'somewhat' : 'not',

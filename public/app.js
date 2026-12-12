@@ -37,6 +37,8 @@ let game = new Chess(), records = [], gameId = crypto.randomUUID(), support = 'n
 let hintState = { fen: null, level: 0 }, gameReview = null, commented = null;
 // For the rating and the game review: White moves you took back, the opponents that played Black, the rating result.
 let takebacks = [], opponentsUsed = [], ratingResult = null;
+// The middlegame lessons this game has had (lib/middlegame.mjs), sent with each request so none is given twice.
+let taught = [];
 let selected = null, busy = false, demo = null, autoplay = false, playbackToken = 0, lastText = '';
 let pendingSupport = 'none', lastLesson = null, lastContext = {};
 let finishSpeech = null;
@@ -319,7 +321,7 @@ function leadLesson() {
     }
     if (!(gameReview?.gameId === gameId && gameReview.length === length)) {
       const request = gameReview = { gameId, length, lesson: null };
-      api('tutor', { mode: 'summary', moves: game.history(), takebacks: takebacks.slice(-40), strategy: currentPlan()?.id })
+      api('tutor', { mode: 'summary', moves: game.history(), takebacks: takebacks.slice(-40), strategy: currentPlan()?.id, taught })
         .then(data => { request.lesson = { ...data.lesson, title }; })
         .catch(() => { request.lesson = fallback; })
         .finally(() => { if (gameReview === request && game.isGameOver() && !demo) leadLesson(); });
@@ -498,9 +500,9 @@ async function tutor(mode, extra = {}, automatic = false) {
   if (!started || busy || demo || $('independent').checked) return;
   const session = gameId, shownBefore = lastText;
   setBusy(true, mode === 'demonstrate' ? 'Preparing a short, narrated continuation…' : 'Your tutor is studying the engine analysis…', { server: true }); error();
-  const request = { mode, automatic, focus: learningFocus(), strategy: currentPlan()?.id, ...extra };
+  const request = { mode, automatic, focus: learningFocus(), strategy: currentPlan()?.id, taught, ...extra };
   const requestSequence = logHistory('tutor-request', request);
-  const context = { mode, automatic, requestSequence, strategy: request.strategy };
+  const context = { mode, automatic, requestSequence, strategy: request.strategy, taught: request.taught };
   try {
     const data = await api('tutor', { moves: game.history(), ...request });
     if (session !== gameId) return;
@@ -510,6 +512,7 @@ async function tutor(mode, extra = {}, automatic = false) {
     }
     if (mode === 'hint' && data.hint) hintState = { fen: game.fen(), level: data.hint.level };
     if (mode === 'turn') commented = game.fen();
+    if (Array.isArray(data.taught)) taught = [...taught, ...data.taught].slice(-60);
     // The move goes under the comment already on screen, so the reasoning stays in view.
     if (mode === 'hint' && request.moveOnly && shownBefore) data.lesson = { ...data.lesson, title: lastLesson?.title ?? data.lesson.title, explanation: `${shownBefore}\n\nThe move:\n${data.lesson.explanation}` };
     if (!automatic) support = 'requested';
@@ -570,7 +573,7 @@ $('feedback-form').onsubmit = async event => {
   $('feedback-send').disabled = true;
   try {
     await api('feedback', { gameId, moves: game.history(), rating: feedbackRating, comment: $('feedback-comment').value, sender: senderId(),
-      context: { mode: lastContext.mode, level: lastContext.level, automatic: lastContext.automatic, strategy: lastContext.strategy },
+      context: { mode: lastContext.mode, level: lastContext.level, automatic: lastContext.automatic, strategy: lastContext.strategy, taught: lastContext.taught },
       lesson: { title: $('lesson-title').textContent, explanation: $('explanation').textContent, question: $('question').hidden ? '' : $('question').textContent } });
     $('feedback-form').hidden = true; status.textContent = 'Sent, thank you. Reports like this are used to improve the tutor.';
   } catch (e) {
@@ -691,7 +694,7 @@ function resetSession(clearProgress = false, begin = false) {
   if (started) logHistory('start', currentPlan() ? { strategy: currentPlan().id } : '');
   if (clearProgress) records = [];
   demo = null; selected = null; support = 'none'; pendingSupport = 'none'; lastLesson = null; lastText = '';
-  takebacks = []; opponentsUsed = []; ratingResult = null;
+  takebacks = []; opponentsUsed = []; ratingResult = null; taught = [];
   $('ask').value = ''; $('independent').checked = false; $('pause-voice').textContent = 'Pause voice';
   setBusy(false); error(); render(); save(); leadLesson();
 }
@@ -714,7 +717,7 @@ const gameKey = 'chess-game-v1';
 let savedGame = '', restoring = false;
 function saveGame() {
   const moves = game.history();
-  const state = started || moves.length ? JSON.stringify({ gameId, historySequence, started, moves, support, pendingSupport, checkpoint, takebacks: takebacks.slice(-40), opponentsUsed,
+  const state = started || moves.length ? JSON.stringify({ gameId, historySequence, started, moves, support, pendingSupport, checkpoint, takebacks: takebacks.slice(-40), opponentsUsed, taught,
     independent: $('independent').checked,
     lesson: lastLesson && { title: lastLesson.title, explanation: lastLesson.explanation, question: lastLesson.question } }) : '';
   if (state === savedGame) return;
@@ -738,6 +741,7 @@ function restoreGame() {
   // A game saved before takebacks were tracked cannot prove it had none, so it is not rated.
   if (!Array.isArray(saved.takebacks) && saved.moves.length) takebacks.push({ moves: [], san: '' });
   opponentsUsed = Array.isArray(saved.opponentsUsed) ? saved.opponentsUsed.filter(id => typeof id === 'string').slice(0, 10) : [];
+  taught = Array.isArray(saved.taught) ? saved.taught.filter(entry => typeof entry === 'string').slice(-60) : [];
   savedGame = localStorage.getItem(gameKey);
   restoring = true;
   render(); leadLesson();
