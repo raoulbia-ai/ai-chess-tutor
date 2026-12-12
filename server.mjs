@@ -12,10 +12,13 @@ import { full, prune } from './lib/records.mjs';
 
 try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
+const analyticsHost = 'chess.genaisolutions.net';
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 const files = new Map([
   ['/favicon.svg', ['public/favicon.svg', 'image/svg+xml']],
   ['/', ['public/index.html', 'text/html']], ['/how', ['public/how.html', 'text/html']], ['/privacy', ['public/privacy.html', 'text/html']],
   ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/analytics.js', ['public/analytics.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']], ['/chess.js', ['node_modules/chess.js/dist/esm/chess.js', 'text/javascript']],
 ]);
 const cache = new Map();
@@ -98,7 +101,7 @@ function diskStatus() {
 let active = 0;
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', contentSecurityPolicy);
   const json = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); };
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -114,6 +117,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && files.has(url.pathname)) {
       const [file, mime] = files.get(url.pathname), content = await readFile(new URL(file, import.meta.url));
+      if (mime === 'text/html' && url.hostname === analyticsHost) {
+        res.setHeader('Content-Security-Policy', contentSecurityPolicy
+          .replace("script-src 'self'", "script-src 'self' https://cloud.umami.is")
+          .replace("connect-src 'self'", "connect-src 'self' https://gateway.umami.is"));
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(content.toString('utf8').replace('</head>', '<script defer src="/analytics.js"></script></head>'));
+      }
       res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' }); return res.end(content);
     }
     if (req.method !== 'POST' || !['/api/play', '/api/tutor', '/api/history', '/api/rating', '/api/feedback'].includes(url.pathname)) return json(404, { error: 'Not found.' });
