@@ -17,7 +17,7 @@ import { captureGain, lineMotifs, withTurn } from '../lib/analysis.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const run = process.argv[2];
-const suite = new Map(['eval/suite.json', 'eval/suite.local.json'].filter(file => existsSync(root + file))
+const suite = new Map(['eval/suite.json', 'eval/suite.games.json', 'eval/suite.local.json'].filter(file => existsSync(root + file))
   .flatMap(file => JSON.parse(readFileSync(root + file, 'utf8'))).map(item => [item.id, item]));
 const records = readFileSync(`${root}eval/runs/${run}.jsonl`, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
   .filter(record => record.mode === 'hint' && record.levels);

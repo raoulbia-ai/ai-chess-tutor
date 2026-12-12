@@ -9,7 +9,7 @@ import { keyMotif, lineMotifs, threatsBy } from '../lib/analysis.mjs';
 import { stopEngine } from '../lib/engine.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const suite = ['eval/suite.json', 'eval/suite.local.json'].filter(file => existsSync(root + file)).flatMap(file => JSON.parse(readFileSync(root + file, 'utf8')));
+const suite = ['eval/suite.json', 'eval/suite.games.json', 'eval/suite.local.json'].filter(file => existsSync(root + file)).flatMap(file => JSON.parse(readFileSync(root + file, 'utf8')));
 const puzzles = suite.filter(item => item.source === 'lichess');
 
 // Lichess theme -> motif names lib/analysis.mjs reports.

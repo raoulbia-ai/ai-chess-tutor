@@ -18,7 +18,7 @@ import { captureGain, lineMotifs, threatsBy, withTurn } from '../lib/analysis.mj
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const run = process.argv[2];
-const suite = new Map(['eval/suite.json', 'eval/suite.local.json'].filter(file => existsSync(root + file))
+const suite = new Map(['eval/suite.json', 'eval/suite.games.json', 'eval/suite.local.json'].filter(file => existsSync(root + file))
   .flatMap(file => JSON.parse(readFileSync(root + file, 'utf8'))).map(item => [item.id, item]));
 const records = readFileSync(`${root}eval/runs/${run}.jsonl`, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
   .filter(record => record.mode === 'turn' && record.text);
@@ -47,9 +47,10 @@ for (const record of records) {
       }
     }
     if (insight.kind === 'opportunity' && !insight.evidence?.mate) {
+      // Material that is simply there to win is an opportunity too: only a comment that calls the move a mistake claims one.
       const before = await deep(black.before);
       const loss = cp(before) + nowCp;
-      if (loss < 120) problems.push(`Black's ${black.san} loses only ${loss}`);
+      if (loss < 120 && /Black’s \S+ was a mistake/.test(record.text)) problems.push(`Black's ${black.san} loses only ${loss}`);
       const target = record.text.match(/win Black’s (\w+) on ([a-h][1-8])/);
       if (target) {
         const line = now.variations[0].steps.slice(0, 6);

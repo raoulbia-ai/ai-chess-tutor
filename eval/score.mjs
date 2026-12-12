@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
 const show = args.includes('--show');
 const runs = args.filter(arg => !arg.startsWith('--'));
-const suite = new Map(['eval/suite.json', 'eval/suite.local.json'].filter(file => existsSync(root + file))
+const suite = new Map(['eval/suite.json', 'eval/suite.games.json', 'eval/suite.local.json'].filter(file => existsSync(root + file))
   .flatMap(file => JSON.parse(readFileSync(root + file, 'utf8'))).map(item => [item.id, item]));
 
 // Dollars per million tokens: input, cached input, output.

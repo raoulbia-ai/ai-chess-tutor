@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } fr
 import { fileURLToPath } from 'node:url';
 import { lessonFor } from '../lib/lesson.mjs';
 import { analyse, stopEngine } from '../lib/engine.mjs';
+import { strategyIds } from '../lib/strategy.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -16,7 +17,7 @@ const option = (name, fallback) => args.includes(`--${name}`) ? args[args.indexO
 const live = args.includes('--live');
 const name = option('name', live ? 'live' : 'offline');
 const modes = option('modes', 'hint,turn').split(',');
-const suiteFiles = option('suite', ['eval/suite.json', 'eval/suite.local.json'].filter(file => existsSync(root + file)).join(',')).split(',');
+const suiteFiles = option('suite', ['eval/suite.json', 'eval/suite.games.json', 'eval/suite.local.json'].filter(file => existsSync(root + file)).join(',')).split(',');
 const only = option('only', '')?.split(',').filter(Boolean);
 const limit = Number(option('limit', Infinity));
 
@@ -75,7 +76,9 @@ for (const item of items) {
   for (const mode of modes) {
     // Turn commentary needs the White move and Black reply that led here, which puzzles do not have.
     if (mode === 'turn' && !item.moves) continue;
-    const data = { mode, moves: item.moves ?? [], automatic: mode === 'turn', focus: 'Notice threats & protect pieces' };
+    const data = { mode, moves: item.moves ?? [], automatic: mode === 'turn', focus: 'Notice threats & protect pieces',
+      // Games are played with a plan, as in the app: alternate between them.
+      ...(item.moves && { strategy: strategyIds[[...item.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % strategyIds.length] }) };
     calls = [];
     const started = Date.now();
     let record;

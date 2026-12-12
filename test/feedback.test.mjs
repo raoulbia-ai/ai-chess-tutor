@@ -2,6 +2,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { generalPlan } from '../lib/coach.mjs';
+import { Chess } from 'chess.js';
+import { replyCount } from '../lib/hints.mjs';
 import { lessonFor } from '../lib/lesson.mjs';
 import { stopEngine } from '../lib/engine.mjs';
 import { classicalAvailable, stopClassical } from '../lib/positional.mjs';
@@ -241,4 +243,47 @@ test("a plan move says which bishop it means, and that the f3 knight does not bl
   const lesson = async (strategy, moves) => (await lessonFor({ mode: 'turn', strategy, moves: moves.split(' ') })).lesson.explanation;
   assert.match(await lesson('london', 'd4 d5 Bf4 Nf6 e3 Bf5 Nf3 e6 c3 c5'), /light-squared bishop from f1 to d3\. This is the bishop that moves on light squares; your dark-squared one is already out on f4\./);
   assert.match(await lesson('kia', 'Nf3 d5'), /from g2 to g3\..*Your knight on f3 is not in the way/);
+});
+
+test("when Black's best reply takes the moved piece, the hint counts the exchange", async () => {
+  const text = await hint('Nf3 d5 g3 c6 Bg2 Bf5 O-O e6 d3 h6 Nbd2 Nf6 e4 dxe4 dxe4 Bh7 e5 Nfd7 Re1 Nb6 a3 N8d7 Ne4 Be7');
+  assert.match(text, /Nd6\+ .*to d6, where your pawn on e5 and queen on d1 protect it/);
+  assert.match(text, /13…Bxd6\. That is a trade, not a lost knight: your pawn on e5 takes back \(14\.exd6\), your knight for Black’s bishop: an even trade\./);
+});
+
+test("the exchange count holds for other shapes: less back, nothing back, promotion, regained later, already a trade", () => {
+  const count = (fen, ...sans) => replyCount(fen, new Chess(fen).move(sans[0]), sans);
+  assert.match(count('4k3/5p2/4p3/8/5N2/8/4R3/4K3 w - - 0 1', 'Nxe6', 'fxe6', 'Rxe6+'), /so you give your knight for Black’s two pawns\. That is less in points/);
+  assert.match(count('4k3/8/2p5/8/5N2/8/8/4K3 w - - 0 1', 'Nd5', 'cxd5'), /This costs material/);
+  assert.match(count('1r4k1/P7/8/8/8/8/R7/3K4 w - - 0 1', 'a8=Q', 'Rxa8', 'Rxa8+'), /your pawn for Black’s rook: you come out ahead/);
+  assert.match(count('6k1/8/8/8/2p5/8/1P6/R3K3 w - - 0 1', 'b3', 'cxb3', 'Ra3', 'Kf7', 'Rxb3'), /you get the material back/);
+  assert.equal(count('4k3/8/3p4/4n3/8/5N2/4R3/4K3 w - - 0 1', 'Nxe5', 'dxe5', 'Rxe5+'), '');
+  assert.equal(count('4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', 'Re3', 'Kd7'), '');
+});
+
+test("a recapture with a pawn claims an open file only for a rook that is on it", async () => {
+  const { recaptureWhy } = await import('../lib/coach.mjs');
+  const why = (fen, san) => recaptureWhy(fen, new Chess(fen).move(san));
+  assert.match(why('4k3/8/8/8/8/1b6/P1P5/R3K3 w - - 0 1', 'axb3'), /opens the a-file for your rook on a1/);
+  assert.doesNotMatch(why('4k3/8/8/8/8/1b6/P1P5/4K2R w - - 0 1', 'axb3'), /file/);
+});
+
+test("a better move is not said to head for a square it was forced to by a check, or could reach at once", async () => {
+  const { lineReason } = await import('../lib/coach.mjs');
+  // The king answers a check on its second move, and could have gone to h3 in one.
+  assert.equal(lineReason('8/1p4p1/p3k2p/3pp2n/8/1P4KP/Pr4P1/R7 w - - 0 26', ['Kg4', 'Nf6+', 'Kh4', 'Rxb3']), '');
+  assert.match(lineReason('4k3/p7/8/8/8/8/8/4K2R w K - 0 1', ['O-O', 'a6', 'Re1+', 'Kd7']), /^brings your rook on h1 into play: it can come to e1/);
+  // Nor does a piece make room for itself when it goes back.
+  assert.equal(lineReason('4k3/7p/8/8/8/6K1/8/8 w - - 0 1', ['Kh2', 'h6', 'Kg3', 'h5']), '');
+  assert.match(lineReason('4k3/8/4p3/8/8/8/8/4K1N1 w - - 0 1', ['Ne2', 'Kd7', 'Nf4', 'Kd6']), /heads for f4, where it attacks Black’s pawn on e6/);
+});
+
+test("a search that runs long answers with the lines it has instead of failing", async () => {
+  const { analyse } = await import('../lib/engine.mjs');
+  // At depth 16 with three lines this position ran past the 20-second limit and the player got an error.
+  const game = new Chess();
+  for (const san of 'c4 d5 e3 dxc4 Bxc4 c5 Qb3 e6 Nf3 Nc6 Qc3 Na5 Bb5+ Bd7 Bxd7+ Kxd7 Qd3+ Kc8 Nc3 Qxd3 Nb5 Qxb5 d4 cxd4 Nxd4 Bb4+ Bd2 Bxd2+ Kxd2 Qxb2+ Kd3'.split(' ')) game.move(san);
+  const result = await analyse(game.fen());
+  assert.equal(result.variations.length, 3);
+  assert.equal(new Set(result.variations.map(v => v.steps[0].uci)).size, 3);
 });

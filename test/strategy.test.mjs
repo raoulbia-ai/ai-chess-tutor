@@ -1,7 +1,8 @@
 import { test, after } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { boardFacts, planMoves, planOff, planReview, strategyCatalogue, strategyChoice, strategyId, stepStatus, waitReason } from '../lib/strategy.mjs';
+import { boardFacts, planMoves, planOff, planReasons, planReview, strategyCatalogue, strategyChoice, strategyId, strategyIds, stepStatus, waitReason } from '../lib/strategy.mjs';
 import { lessonFor } from '../lib/lesson.mjs';
 import { stopEngine } from '../lib/engine.mjs';
 
@@ -159,4 +160,28 @@ test('the London plan is off once your d-pawn is gone, the KIA h-pawn waits for 
   assert.ok(!planMoves(long, 'kia').some(c => c.move.san === 'h4'));
   const short = fenAfter('Nf3 d5 g3 Nf6 Bg2 e6 O-O Be7 d3 O-O Nbd2 c5 e4 Nc6 Re1 b5');
   assert.ok(planMoves(short, 'kia').some(c => c.move.san === 'h4'));
+});
+
+test('no plan reason names a piece that is not there, whatever has left the board', () => {
+  // Positions from games in many openings, plus each with one White piece removed: premises fail in every combination.
+  const boards = JSON.parse(readFileSync(new URL('../eval/suite.games.json', import.meta.url))).filter(item => item.moves.length <= 30).map(item => item.fen);
+  const has = (b, sq, type) => b.get(sq)?.type === type && b.get(sq).color === 'w';
+  let checked = 0;
+  for (const start of boards) {
+    const variants = [start, ...new Chess(start).board().flat().filter(p => p?.color === 'w' && p.type !== 'k').map(p => { const b = new Chess(start); b.remove(p.square); return b.fen(); })];
+    for (const fen of variants) for (const id of strategyIds) for (const { item, text } of planReasons(fen, id)) {
+      const b = new Chess(fen);
+      // Only steps the tutor could suggest on this board: the piece is where the step starts and the step is ready.
+      const froms = [item.from].flat().filter(Boolean);
+      if (froms.length && !froms.some(sq => has(b, sq, item.piece)) || item.ready && !item.ready(b)) continue;
+      checked++;
+      const where = `${id} ${item.idea} | ${text} | ${fen}`;
+      for (const [, name, sq] of text.matchAll(/your (pawn|knight|bishop|rook|queen) on ([a-h][1-8])/g)) assert.ok(has(b, sq, name === 'knight' ? 'n' : name[0]), where);
+      if (/g2 bishop/.test(text)) assert.ok(has(b, 'g2', 'b'), where);
+      if (/your other bishop to d3/.test(text)) assert.ok(has(b, 'f1', 'b'), where);
+      if (/diagonal for your other bishop/.test(text)) assert.ok(has(b, 'c1', 'b'), where);
+      if (/d4 pawn/.test(text)) assert.ok(has(b, 'd4', 'p'), where);
+    }
+  }
+  assert.ok(checked > 1000);
 });

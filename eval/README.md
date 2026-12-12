@@ -7,6 +7,7 @@ Measures the tutor's lessons on a fixed set of positions, so a change is judged 
 | File | What it is |
 |---|---|
 | `suite.json` | Positions with White to move: 150 Lichess puzzles (CC0), 10 per theme, rated 700–1700, plus 10 hand-picked positions. Committed. |
+| `suite.games.json` | 118 positions from games between human-like opponents (Maia, 1100–1900) in 24 openings. Committed. Your own games all start 1.d4, so a change that helps them but not these fits one kind of position. Build a new set with `--games` now and then: positions you have fixed things for are no longer unseen. |
 | `suite.local.json` | Positions from your own games, from `game-history.txt`. Not committed. |
 | `build-suite.mjs` | Builds both files and labels each position from deep Stockfish analysis. |
 | `run.mjs` | Runs the tutor over the suite, offline or with the real model, and writes `runs/<name>.jsonl`. |

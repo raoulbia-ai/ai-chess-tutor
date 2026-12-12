@@ -3,6 +3,8 @@
 //
 //   node eval/build-suite.mjs --puzzles ~/data/lichess/lichess_db_puzzle.csv.zst
 //
+//   node eval/build-suite.mjs --games 24      # only eval/suite.games.json: needs Maia (scripts/install-maia.sh)
+//
 // Writes eval/suite.json (puzzles and hand-picked positions, safe to commit) and, when game-history.txt
 // exists, eval/suite.local.json (positions from your own games, kept out of git).
 import { spawn } from 'node:child_process';
@@ -12,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { Chess } from 'chess.js';
 import { analyse, scoreValue, stopEngine } from '../lib/engine.mjs';
 import { threatsBy } from '../lib/analysis.mjs';
+import { maiaMove, maiaRatings } from '../lib/maia.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -79,6 +82,22 @@ function gamePositions() {
   return [...positions.values()];
 }
 
+// Positions from games between human-like opponents (Maia, 1100 to 1900) in many openings. The owner's own games all
+// start the same way, so rules checked only on them can fit one kind of position: these show whether they carry over.
+const openings = ['', 'e4', 'd4', 'c4', 'Nf3', 'e4 e5 Nf3 Nc6', 'e4 c5', 'e4 e6', 'e4 c6', 'd4 Nf6 c4', 'd4 d5 c4', 'f4', 'b3', 'g3', 'Nc3', 'e4 e5 f4',
+  'e4 d5', 'd4 f5', 'd4 Nf6 Bg5', 'e4 e5 Nc3', 'e4 g6', 'c4 e5', 'e4 e5 Bc4', 'd4 d5 Nc3'];
+async function variedGames(count) {
+  const positions = [];
+  for (let g = 0; g < count; g++) {
+    const game = new Chess(), rating = maiaRatings[g % maiaRatings.length];
+    for (const san of openings[g % openings.length].split(' ').filter(Boolean)) game.move(san);
+    while (!game.isGameOver() && game.history().length < 90) fromUci(game, await maiaMove(game.history({ verbose: true }).map(m => m.from + m.to + (m.promotion ?? '')), { rating }));
+    const moves = game.history();
+    for (let k = 4 + 2 * (g % 5); k < moves.length; k += 14) positions.push({ id: `maia-${g}-${k}`, moves: moves.slice(0, k), rating });
+  }
+  return positions;
+}
+
 // Engine labels: best lines from deep analysis, and Black's threat from a search where White passes.
 async function label(fen) {
   const deep = await analyse(fen, { depth: 18, multipv: 3, plies: 10 });
@@ -111,6 +130,19 @@ async function lastMoves(game, labels) {
     result.white = { san: white.san, loss: await moveLoss(white.before, white.after, afterCp), afterCp };
   }
   return result;
+}
+
+if (args.includes('--games')) {
+  const games = [];
+  for (const item of await variedGames(Number(args[args.indexOf('--games') + 1]) || openings.length)) {
+    const game = new Chess(); for (const move of item.moves) game.move(move);
+    const labels = await label(game.fen());
+    games.push({ ...item, source: 'maia', fen: game.fen(), ...labels, lastMoves: await lastMoves(game, labels) });
+  }
+  stopEngine();
+  writeFileSync(`${root}eval/suite.games.json`, JSON.stringify(games));
+  console.log(`suite.games.json: ${games.length} positions`);
+  process.exit(0);
 }
 
 const suite = [], local = [];
