@@ -171,6 +171,8 @@ const server = http.createServer(async (req, res) => {
         // "not": the message missed; "somewhat": understood, but it could be more educational.
         rating: data.rating === 'somewhat' ? 'somewhat' : 'not',
         comment: text(data.comment, 2000).trim(),
+        // Set only in the owner's own browsers (public/app.js), so nothing is recorded about anyone else.
+        ...(data.mine === true && { mine: true }),
       };
       if (full(records.feedback)) prune(records.feedback);
       try {

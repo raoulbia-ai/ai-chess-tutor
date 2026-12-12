@@ -1,6 +1,7 @@
 // Regressions from the app's feedback inbox (Nov–Dec 2026): comments that stated a fact without advice or a why.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { generalPlan } from '../lib/coach.mjs';
 import { lessonFor } from '../lib/lesson.mjs';
 import { stopEngine } from '../lib/engine.mjs';
 import { classicalAvailable, stopClassical } from '../lib/positional.mjs';
@@ -214,4 +215,30 @@ test('the centre advice says why the other centre pawn push would lose the pawn'
 test('a pawn break names the pawn that makes it', async () => {
   const text = await turn('d4 Nf6 Nf3 g6 Nc3 Bg7 e4 O-O Be2 c5 e5 Ne8 O-O cxd4 Nxd4 Nc6 Nxc6 bxc6 Qd4 d6 Bf4 c5 Qe4 Rb8 Nb5 Bb7 Qc4 Qb6 exd6 Ba6 a4 exd6 Rad1 Rd8');
   if (/Challenge Black’s pawn on c5/.test(text)) assert.match(text, /with your b-pawn \(b4\)/);
+});
+
+test("a recapture is explained once, with why this piece takes back", async () => {
+  const text = (await lessonFor({ mode: 'turn', strategy: 'london', moves: 'd4 d5 Bf4 Nf6 e3 Bf5 Nf3 e6 c3 c5 Bd3 Bxd3 Qxd3 cxd4'.split(' ') })).lesson.explanation;
+  assert.equal(text.match(/an even trade/g).length, 1);
+  assert.doesNotMatch(text, /Which of your pieces can take back/);
+  assert.match(text, /Why with the [ce]-pawn: it puts a pawn back in the centre/);
+});
+
+test("a fork takes the place of the castling plan, so the comment gives one instruction", async () => {
+  const { lesson } = await lessonFor({ mode: 'turn', strategy: 'london', moves: 'd4 d5 Bf4 Nf6 e3 Bf5 Nf3 e6 c3 c5 Bd3 Bxd3 Qxd3 cxd4 cxd4 Bb4+ Nbd2 Ne4'.split(' ') });
+  assert.equal(lesson.title, 'Look for a tactic');
+  assert.match(lesson.explanation, /There is a fork available.*Use your queen on d3\. Why this comes first:/);
+  assert.doesNotMatch(lesson.explanation, /castling/);
+});
+
+test("open-file advice says what the rook does there on this board", () => {
+  const fen = 'r2qk2r/pp1nbpp1/2p1p1p1/8/8/6P1/PPPQ1PBP/R1B1R1K1 w kq - 0 13';
+  const now = { variations: [{ score: { type: 'cp', value: 0 }, steps: [{ san: 'Rd1', uci: 'e1d1' }] }] };
+  assert.match(generalPlan(fen, now).text, /your rook on e1 can go to d1, behind your queen on d2: together they press on Black’s knight on d7\./);
+});
+
+test("a plan move says which bishop it means, and that the f3 knight does not block g3", async () => {
+  const lesson = async (strategy, moves) => (await lessonFor({ mode: 'turn', strategy, moves: moves.split(' ') })).lesson.explanation;
+  assert.match(await lesson('london', 'd4 d5 Bf4 Nf6 e3 Bf5 Nf3 e6 c3 c5'), /light-squared bishop from f1 to d3\. This is the bishop that moves on light squares; your dark-squared one is already out on f4\./);
+  assert.match(await lesson('kia', 'Nf3 d5'), /from g2 to g3\..*Your knight on f3 is not in the way/);
 });

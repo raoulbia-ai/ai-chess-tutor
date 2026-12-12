@@ -1,9 +1,12 @@
 // Reviews the "Not helpful" and "Somewhat helpful" reports sent from the app (feedback/inbox.jsonl).
 //   npm run feedback                 list each open report and replay it through the current code
+//   npm run feedback -- --from <ssh host>   first copy new reports from the hosted app, over the read-only login that
+//                                    deploy/feedback-ssh.sh sets up
 //   npm run feedback -- --done <id> [note]   move a report to feedback/done.jsonl once it is dealt with
 // Hints, turn comments and the game review come from the local engine, so replaying them is free. Answers written
 // by the model are shown as reported, without a new model call.
-import { existsSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lessonFor } from '../lib/lesson.mjs';
 import { stopEngine } from '../lib/engine.mjs';
@@ -25,13 +28,28 @@ if (args[0] === '--done') {
   process.exit(0);
 }
 
+if (args[0] === '--from') {
+  if (!args[1]) { console.error('Name the SSH host to copy from.'); process.exit(1); }
+  // The login prints the inbox whatever it is asked to run. A line that is not a report is skipped.
+  const ssh = spawnSync('ssh', ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '--', args[1]], { encoding: 'utf8', input: '', timeout: 60_000, maxBuffer: 2 ** 24 });
+  if (ssh.status !== 0) { console.error(`Could not read the feedback from ${args[1]}: ${ssh.error?.message ?? ssh.stderr.trim()}`); process.exit(1); }
+  const fetched = ssh.stdout.split('\n').flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
+  // The host keeps its inbox, so reports already here, open or done, are skipped.
+  const known = new Set([...reports, ...read(done)].map(r => r.id));
+  const fresh = fetched.filter(r => typeof r?.id === 'string' && Array.isArray(r.moves) && !known.has(r.id));
+  mkdirSync(dir, { recursive: true });
+  appendFileSync(inbox, fresh.map(r => JSON.stringify(r) + '\n').join(''));
+  reports.push(...fresh);
+  console.log(`${fresh.length} new report${fresh.length === 1 ? '' : 's'} copied (${fetched.length} on the host).`);
+}
+
 if (!reports.length) { console.log('No open feedback reports.'); process.exit(0); }
 const indent = text => text.split('\n').map(line => `    ${line}`).join('\n');
 const numbered = moves => moves.map((m, i) => i % 2 ? m : `${i / 2 + 1}.${m}`).join(' ') || '(start)';
 try {
   for (const r of reports) {
     const rating = r.rating === 'somewhat' ? 'SOMEWHAT HELPFUL (understood, could teach more)' : 'NOT HELPFUL';
-    console.log(`\n=== ${r.id.slice(0, 8)}  ${rating}  ${r.at}  ${r.mode ?? 'unknown'}${r.level ? ` level ${r.level}` : ''}${r.automatic ? ' (automatic)' : ''}`);
+    console.log(`\n=== ${r.id.slice(0, 8)}  ${rating}  ${r.at}  ${r.mode ?? 'unknown'}${r.level ? ` level ${r.level}` : ''}${r.automatic ? ' (automatic)' : ''}  ${r.mine ? 'FROM YOU' : 'not marked as yours'}`);
     console.log(`  Moves: ${numbered(r.moves)}`);
     console.log(`  FEN:   ${r.fen}`);
     if (r.comment) console.log(`  Comment: ${r.comment}`);

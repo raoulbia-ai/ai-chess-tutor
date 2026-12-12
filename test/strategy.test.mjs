@@ -38,7 +38,7 @@ test('a plan move is chosen only when the engine rates it close to its best', as
   const close = await strategyChoice(fen, analysisOf(fen, [['c4', 40], ['Bf4', 15], ['Nf3', 30]]), 'london');
   assert.equal(close.choice.move.san, 'Bf4');
   assert.equal(close.choice.engineBest, 'c4');
-  assert.match(close.choice.text, /^Your plan: the next step in your London System set-up is to bring your dark-squared bishop out to f4\. Here, on f4 your bishop controls e5 and reaches 9 squares instead of 5\. Why it belongs to the plan: /);
+  assert.match(close.choice.text, /^Your plan: the next step in your London System set-up is to bring your dark-squared bishop from c1 to f4\. Here, on f4 your bishop controls e5 and reaches 9 squares instead of 5\. Why it belongs to the plan: /);
   // Not among the top lines: one search of its own decides.
   const searched = [];
   const evaluate = async (f, uci) => {
@@ -69,6 +69,21 @@ test('the game review says how far the set-up got and which plan ideas were play
   assert.match(part, /you built 3 of its 7 set-up moves \(O-O, d3, Nbd2, e4 did not happen\)/);
   assert.match(part, /did not come up/);
   assert.equal(planReview(['e4'], 'nope'), '');
+});
+
+test('before the first move the tutor gives the plan’s first step and why', async () => {
+  const openings = { london: /^Your plan: the first step in your London System set-up is to take the centre with your d-pawn\..*Why it belongs to the plan: /, kia: /^Your plan: the first step in your King’s Indian Attack set-up is to develop your knight to f3\..*Why it belongs to the plan: / };
+  for (const [strategy, expected] of Object.entries(openings)) {
+    const { lesson } = await lessonFor({ mode: 'turn', moves: [], strategy });
+    assert.equal(lesson.title, 'Your move.');
+    assert.match(lesson.explanation, expected);
+    const hint = await lessonFor({ mode: 'hint', moves: [], strategy, level: 3 });
+    assert.match(hint.lesson.explanation, strategy === 'london' ? /• d4\./ : /• Nf3\./);
+  }
+  // Without a strategy there is still advice with a reason.
+  assert.match((await lessonFor({ mode: 'turn', moves: [] })).lesson.explanation, /Why: /);
+  // After White's move the tutor still waits for Black.
+  await assert.rejects(lessonFor({ mode: 'turn', moves: ['d4'], strategy: 'london' }), /Wait for Black/);
 });
 
 test('with a strategy, the turn comment and Show the move suggest the same plan move', async () => {
@@ -105,7 +120,7 @@ test('only Black moves that do not simply lose the piece are named as chasers', 
 // move changed it.
 test('after …Kd7 the plan does not send your bishop at a castled king that is not coming', async () => {
   const { lesson } = await lessonFor({ mode: 'turn', moves: 'd4 c6 Bf4 b6 e3 d6 Nf3 Nf6 c3 Kd7'.split(' '), strategy: 'london' });
-  assert.match(lesson.explanation, /bring your light-squared bishop to d3\..* Why it belongs to the plan, after Black’s …Kd7: Black’s king is on d7 and cannot castle short, so h7 is no target/);
+  assert.match(lesson.explanation, /bring your light-squared bishop from f1 to d3\..* Why it belongs to the plan, after Black’s …Kd7: Black’s king is on d7 and cannot castle short, so h7 is no target/);
   assert.doesNotMatch(lesson.explanation, /once Black castles short/);
 });
 

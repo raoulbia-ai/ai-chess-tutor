@@ -554,15 +554,25 @@ for (const button of document.querySelectorAll('.feedback-open')) button.onclick
   document.querySelector('.feedback-buttons').hidden = true; $('feedback-form').hidden = false; $('feedback-comment').focus();
 };
 $('feedback-cancel').onclick = resetFeedback;
+// The owner opens /?mine=1 once in each browser they use (/?mine=0 undoes it), so their own reports can be told from
+// other players'. Nothing is sent or stored for anyone else.
+const mineKey = 'chess-tutor-mine';
+const mineParam = new URLSearchParams(location.search).get('mine');
+if (mineParam === '1' || mineParam === '0') {
+  try { if (mineParam === '1') localStorage.setItem(mineKey, '1'); else localStorage.removeItem(mineKey); } catch { /* Not remembered. */ }
+  history.replaceState(null, '', location.pathname);
+  setTimeout(() => alert(mineParam === '1' ? 'Feedback from this browser is now marked as yours.' : 'Feedback from this browser is no longer marked as yours.'));
+}
+function isMine() { try { return localStorage.getItem(mineKey) === '1'; } catch { return false; } }
 $('feedback-form').onsubmit = async event => {
   event.preventDefault();
   const status = $('feedback-status');
   $('feedback-send').disabled = true;
   try {
-    await api('feedback', { gameId, moves: game.history(), rating: feedbackRating, comment: $('feedback-comment').value,
+    await api('feedback', { gameId, moves: game.history(), rating: feedbackRating, comment: $('feedback-comment').value, ...(isMine() && { mine: true }),
       context: { mode: lastContext.mode, level: lastContext.level, automatic: lastContext.automatic, strategy: lastContext.strategy },
       lesson: { title: $('lesson-title').textContent, explanation: $('explanation').textContent, question: $('question').hidden ? '' : $('question').textContent } });
-    $('feedback-form').hidden = true; status.textContent = 'Sent. Ask Claude to review the feedback, and this message will be looked at.';
+    $('feedback-form').hidden = true; status.textContent = 'Sent, thank you. Reports like this are used to improve the tutor.';
   } catch (e) {
     status.textContent = `Could not send the report: ${e.message}`;
   } finally { status.hidden = false; $('feedback-send').disabled = false; }
@@ -694,6 +704,8 @@ $('start-game').onclick = () => {
   countGame(); nextStrategy();
   resetSession(false, true);
   showStrategy();
+  // The plan's first move, ready behind the popup.
+  coachPosition();
 };
 $('retry-opponent').onclick = opponent;
 if (!('speechSynthesis' in window)) for (const id of ['voice', 'replay', 'pause-voice', 'speed']) $(id).disabled = true;
@@ -752,6 +764,8 @@ fetch('/api/status').then(r => r.json()).then(s => {
   // A game already under way keeps the plan it has; one started before the plans arrived gets one now.
   if (!currentPlan()) nextStrategy();
   renderPlan();
+  // A game reopened before its first move, with no advice on screen yet.
+  if (started && !game.history().length && !lastText) coachPosition();
   const list = s.opponents ?? [];
   if (!list.length) return;
   // Each opponent with its strength, so you always know whom you are playing.
