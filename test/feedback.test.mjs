@@ -325,3 +325,21 @@ test('an exchange that started a move earlier is counted whole, and the opened f
   assert.doesNotMatch(text, /2 points ahead/);
   assert.match(text, /half-opened the d-file for you: your d-pawn left it when it took on c5.*only Black’s pawn on d5/);
 });
+
+test('the game review links the costly moves and counts them the same way in every section', async () => {
+  const moves = 'd4 d5 Nc3 e6 e4 c6 Nf3 g6 Bf4 Bg7 Bd3 Ne7 O-O O-O Qe2 h6 Rad1 Qb6 Qe3 Qxb2 a4 a6 Qd2 Kh7 Rb1 Qa3 Ra1 Qb4 Rfb1 Qa5 exd5 exd5 h4 Nf5 g3 Nxd4 Nxd4 Bxd4 Rb3 c5 Bxh6 Bxc3 Rxc3 Re8 h5 Bg4 hxg6+ fxg6 Qg5 Bf5 Rca3 Re1+ Rxe1 Qxe1+ Kg2 Qb4 Rb3 Qe1 Rxb7+ Bd7 Qxg6+ Kh8 Qg7#'.split(' ');
+  const text = (await lessonFor({ mode: 'summary', moves })).lesson.explanation;
+  assert.match(text, /What your costly moves had in common:\n• .*Habit:/);
+  const total = [...text.matchAll(/(\d+) costly decisions/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+  const stated = /of your (\d+) costly moves/.exec(text)?.[1];
+  if (stated) assert.equal(Number(stated), total);
+});
+
+test('the board draws a1 dark and h1 light, so the bishops sit on the colours the tutor names', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const app = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+  const rules = [...app.matchAll(/\(file \+ rank\) % 2 === (\d) \? ' dark'/g)].map(m => Number(m[1]));
+  assert.ok(rules.length >= 2);
+  // a1: file 0, rank 1.
+  for (const odd of rules) assert.equal((0 + 1) % 2 === odd, true);
+});

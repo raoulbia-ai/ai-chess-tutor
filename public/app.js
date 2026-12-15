@@ -176,7 +176,7 @@ function drawStrategy(plan, steps, whole = false) {
   $('strategy-board').replaceChildren();
   for (let rank = 8; rank >= 1; rank--) for (let file = 0; file < 8; file++) {
     const square = String.fromCharCode(97 + file) + rank, piece = board.get(square), cell = document.createElement('div');
-    cell.className = 'square' + ((file + rank) % 2 === 0 ? ' dark' : '') + (marked.includes(square) ? whole ? ' target-square' : ' last' : '');
+    cell.className = 'square' + ((file + rank) % 2 === 1 ? ' dark' : '') + (marked.includes(square) ? whole ? ' target-square' : ' last' : '');
     if (piece) cell.append(pieceGlyph(piece));
     $('strategy-board').append(cell);
   }
@@ -422,10 +422,11 @@ function render() {
   const legal = !demo && selected ? game.moves({ square: selected, verbose: true }) : [];
   const previous = demo ? demo.steps[demo.index - 1] : playedMoves.at(-1);
   $('board').replaceChildren();
+  // file counts from 0 (a) and rank from 1, so a1 (0 + 1, odd) is dark and h1 light: "light on the right".
   for (let rank = 8; rank >= 1; rank--) for (let file = 0; file < 8; file++) {
     const square = String.fromCharCode(97 + file) + rank, piece = display.get(square), button = document.createElement('button');
     button.type = 'button'; button.dataset.square = square;
-    button.className = 'square' + ((file + rank) % 2 === 0 ? ' dark' : '') + (piece ? ' occupied' : '') + (selected === square ? ' selected' : '') + (legal.some(m => m.to === square) ? ' target' : '') + (previous && [previous.from, previous.to].includes(square) ? ' last' : '');
+    button.className = 'square' + ((file + rank) % 2 === 1 ? ' dark' : '') + (piece ? ' occupied' : '') + (selected === square ? ' selected' : '') + (legal.some(m => m.to === square) ? ' target' : '') + (previous && [previous.from, previous.to].includes(square) ? ' last' : '');
     button.setAttribute('aria-label', `${square}${piece ? ', ' + (piece.color === 'w' ? 'White ' : 'Black ') + names[piece.type] : ', empty'}${legal.some(m => m.to === square) ? ', legal destination' : ''}`);
     button.setAttribute('aria-pressed', String(selected === square));
     button.setAttribute('aria-disabled', String(!started || busy || Boolean(demo) || game.turn() !== 'w' || game.isGameOver()));
