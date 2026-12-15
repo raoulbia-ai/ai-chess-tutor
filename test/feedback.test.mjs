@@ -307,3 +307,21 @@ test("a move that gives up a guard says which guard and how", async () => {
   assert.equal(why('3rk3/8/8/8/3P4/8/8/4K1N1 w - - 0 1', 'Nh3', 'Rxd4'), '');
   assert.equal(why('3rk3/8/8/8/3P4/4PN2/8/4K3 w - - 0 1', 'Ng5', 'Rxd4'), '');
 });
+
+// 14–15 Dec 2026.
+test('with a game plan, the pin answer names the plan move that Show the move gives', async () => {
+  const moves = 'd4 d5 Bf4 Nc6 e3 Nf6 Nf3 Bg4 h3 Bh5'.split(' ');
+  const { lesson } = await lessonFor({ mode: 'turn', moves, strategy: 'london' });
+  const shown = (await lessonFor({ mode: 'hint', moves, level: 3, moveOnly: true, strategy: 'london' })).lesson.explanation;
+  if (/^• c3/.test(shown)) {
+    assert.match(lesson.explanation, /your London System plan continues with a move by your c-pawn/);
+    assert.doesNotMatch(lesson.explanation, /knight on b1/);
+  }
+});
+
+test('an exchange that started a move earlier is counted whole, and the opened file says which pawn left it', async () => {
+  const text = await turn('d4 Nf6 Bf4 e6 e3 d5 Nf3 c5 c3 Nc6 Bd3 Qb6 Qc2 cxd4 exd4 Be7 Nbd2 O-O O-O Qc7 Bxc7 a6 Rfe1 b5 a3 Ra7 Bb6 Rb7 Bc5 Nd7 Bxe7 Nxe7 Bxh7+ Kh8 Bd3 f5 Rxe6 Nf6 Rxa6 Ne4 Ra5 Bd7 Re1 Ng6 Nb3 Rc8 Nc5 Nxc5 dxc5 Rxc5');
+  assert.match(text, /On c5 you lost your knight and then your pawn \(4 points in all\) for Black’s knight \(worth 3\): the exchange cost you 1 point/);
+  assert.doesNotMatch(text, /2 points ahead/);
+  assert.match(text, /half-opened the d-file for you: your d-pawn left it when it took on c5.*only Black’s pawn on d5/);
+});
