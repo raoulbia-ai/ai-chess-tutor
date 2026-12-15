@@ -363,3 +363,22 @@ test('Show the move explains the engine’s line in words, from board facts', as
   const text = await hint('e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5');
   assert.match(text, /In the engine’s line, 5\.Nxf7 .*\n {2}In words: Nxf7: your knight takes/);
 });
+
+const kia = 'Nf3 d5 g3 Nf6 Bg2 g6 O-O Bg7 d3 c6 Nbd2 O-O e4 dxe4 dxe4 h6 e5 Nfd7 Re1 e6 h4 a6 Nc4 Ra7 Be3 b6';
+test('a missed move that pins is credited with the pin, as the turn before said', async () => {
+  const text = await turn(`${kia} Qd6 Rc7`);
+  assert.match(text, /Qd2 was stronger: it pins Black’s knight on d7 to Black’s queen on d8/);
+});
+
+test('a quiet refutation is not said to win material by itself: it defends what the better move would take', async () => {
+  const text = await turn(`${kia} Qd6 Rc7 Qd2 c5 Rad1 Qe7 Nd6 Bb7`);
+  assert.doesNotMatch(text, /answer Kh7, winning/);
+  assert.match(text, /let Black play Kh7 \(which Black did not find\), which defends Black’s pawn on h6\. Bxh6 was stronger/);
+});
+
+test('a capture that Black takes back evenly is called a trade, with the discovered attack named', async () => {
+  const text = await hint(`${kia} Qd6 Rc7 Qd2 c5 Rad1 Qe7 Nd6 Bb7`);
+  assert.match(text, /Nxb7 takes Black’s bishop on b7\. It also uncovers your queen on d2, which now attacks Black’s knight on d7\./);
+  assert.match(text, /it is an even trade, your knight for Black’s bishop, not a sacrifice/);
+  assert.match(text, /In words: Nxb7: .*Then Bxh6: your bishop takes Black’s pawn on h6/);
+});
