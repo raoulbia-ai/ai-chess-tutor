@@ -46,7 +46,11 @@ test('a quiet opening gets a plan or an idea, not an invented threat by Black', 
 test('each level is at most three bullets, level 1 asks questions, and a tempting move is refuted', async () => {
   // From a real endgame: the rook on c5 blocks the bishop on a7 from Black's king on d4 (a discovered check).
   const { levels } = await hint('d4 d5 e4 dxe4 Nc3 Bf5 Qe2 c5 Qb5+ Nc6 Qxc5 e6 Qc4 Qxd4 Be3 Qxc4 Bxc4 Bb4 a3 Bxc3+ bxc3 Nge7 Ne2 Nd5 Bxd5 exd5 O-O h5 Nd4 Be6 Nb5 Kd7 c4 a6 Nd4 Nxd4 Bxd4 f6 Rfb1 Rab8 Ba7 Rbc8 Rxb7+ Kc6 Rab1 dxc4 R1b6+ Kd5 Rxa6 Bg4 Rb5+ Rc5 Rxc5+ Kd4');
-  for (const level of levels) assert.ok(level.split('\n').every(line => line.startsWith('• ')) && level.split('\n').length <= 3, level);
+  // A bullet may run on to an indented line ("  In words: …"); every other line starts a bullet.
+  for (const level of levels) {
+    const lines = level.split('\n');
+    assert.ok(lines.every(line => line.startsWith('• ') || line.startsWith('  ')) && lines.filter(line => line.startsWith('• ')).length <= 3, level);
+  }
   assert.match(levels[0], /long-range pieces and Black’s king\?/);
   assert.match(levels[1], /discovered check/);
   assert.match(levels[2], /Not [A-Z]?[a-h]?x?[a-h][1-8]\+?: /);

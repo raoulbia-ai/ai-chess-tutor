@@ -343,3 +343,23 @@ test('the board draws a1 dark and h1 light, so the bishops sit on the colours th
   // a1: file 0, rank 1.
   for (const odd of rules) assert.equal((0 + 1) % 2 === odd, true);
 });
+
+test('a threat hint names the piece the threat wins, not the empty square the threatening move lands on', async () => {
+  const text = await hint('Nf3 c6 g3 d5 Bg2 Bf5 O-O e6 d3 Nf6 Nbd2 Nbd7 e4 dxe4 dxe4 Nxe4 Nd4 Nxd2 Bxd2 Bg6 b4 Be7 h4 h6 b5 cxb5 Bxb7 Rb8 Bc6 Qb6 Be3 Qa5 Bxd7+ Kxd7 Nb3+ Ke8 Nxa5 Be4');
+  assert.doesNotMatch(text, /• [A-Ha-h][1-8] is a target/);
+  assert.match(text, /Black’s bishop on e4 is a target/);
+});
+
+test('Show the move explains the engine’s line in words, from board facts', async () => {
+  const { linePlain } = await import('../lib/hints.mjs');
+  const fork = linePlain('r1bqk2r/pppp1ppp/2n2n2/2b1p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5', ['Nxf7', 'Bxf2+', 'Kf1', 'Qe7', 'Nxh8']);
+  assert.match(fork, /^Nxf7: your knight takes Black’s pawn on f7 and attacks Black’s queen on d8 and Black’s rook on h8 at once\./);
+  assert.match(fork, /Then you get out of check with Kf1\. Black saves the queen: Qe7\. Then Nxh8: your knight takes Black’s rook on h8\.$/);
+  const bishop = linePlain('r3k2r/B3bpp1/4p2p/Np3b2/3Q3P/6P1/P4P2/2R2RK1 w - - 2 23', ['Rc7', 'Kf8', 'Qd7', 'Kg8', 'Qxe7']);
+  assert.match(bishop, /Rc7: your rook attacks Black’s bishop on e7\. Black’s king steps to f8 \(Kf8\) and still defends the bishop\./);
+  assert.match(bishop, /no longer defends the bishop\. Then Qxe7: your queen takes the bishop\.$/);
+  // Long lines stay as moves only.
+  assert.equal(linePlain('r1bqk2r/pppp1ppp/2n2n2/2b1p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5', ['Nxf7', 'Bxf2+', 'Kf1', 'Qe7', 'Nxh8', 'd5', 'exd5']), '');
+  const text = await hint('e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 Bc5');
+  assert.match(text, /In the engine’s line, 5\.Nxf7 .*\n {2}In words: Nxf7: your knight takes/);
+});
