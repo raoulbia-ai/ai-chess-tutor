@@ -760,6 +760,8 @@ function showCheckpointQuietly() { restoring = true; showCheckpoint(); restoring
 const resumed = restoreGame();
 if (resumed === null) { render(); leadLesson(); }
 else if (resumed) opponent();
+// The saved comment shows at once, then is asked for again, so a reload after an update shows the current wording.
+else if (started && !game.isGameOver() && !checkpoint && game.turn() === 'w' && lastLesson) tutor('turn', {}, true);
 window.addEventListener('pagehide', stopPlayback);
 // The opponent: human-like Maia at a chosen rating when the server has it, or reduced-strength Stockfish.
 const opponentKey = 'chess-tutor-opponent';

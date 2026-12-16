@@ -83,11 +83,13 @@ test('a quiet move that attacks a loose pawn is explained as a threat', async ()
 
 test('a quiet position gets a board scan with named candidates, not a general reminder', async () => {
   const { lesson } = await lessonFor({ mode: 'turn', moves: 'd4 d5 Nc3 Nf6 Nf3 Bf5 Be3 e6'.split(' ') });
-  const lines = lesson.explanation.split('\n\nBefore you move:')[0].split('\n').filter(line => line.startsWith('•'));
-  assert.equal(lines.length, 3);
-  assert.match(lines[0], /none of your pieces can be won/);
+  const scan = lesson.explanation.split('\n\nBefore you move:')[0].split('\n');
+  // The opening sentence is not a bullet; the two points after it are.
+  assert.match(scan[0], /^A quiet position: none of your pieces can be won/);
+  const lines = scan.filter(line => line.startsWith('•'));
+  assert.equal(lines.length, 2);
   assert.match(lesson.explanation, /(Candidates worth comparing:\n   – Your |Start with your )/);
-  assert.match(lines[2], /what does it attack or defend/);
+  assert.match(lines[1], /what does it attack or defend/);
 });
 
 test('a threat on a pinned piece names the pin and the count, not a fork', async () => {
