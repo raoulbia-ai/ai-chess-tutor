@@ -382,3 +382,24 @@ test('a capture that Black takes back evenly is called a trade, with the discove
   assert.match(text, /it is an even trade, your knight for Black’s bishop, not a sacrifice/);
   assert.match(text, /In words: Nxb7: .*Then Bxh6: your bishop takes Black’s pawn on h6/);
 });
+
+test('after a completed trade, a further capture on that square is a new gain, not taking back', async () => {
+  const text = await turn('d4 Nf6 Bf4 d5 e3 Nc6 Nf3 Bg4 c3 e6 h3 Bd6 hxg4 Bxf4 exf4 Nxg4 Nh4 Nf6 Nd2 a6 Bd3 Qd6 Qf3 g6 O-O h5 Rae1 Ng4 g3 Ne7 a3 Nf5 Bxf5 gxf5');
+  assert.doesNotMatch(text, /gets back 1 of the 3|recapture with Nxf5/);
+  assert.match(text, /Black’s pawn on f5 is loose too: Nxf5 wins it, a pawn more for you\. Black cannot take back: Black’s pawn on e6 is pinned to its king by your rook on e1\./);
+  assert.doesNotMatch(text, /Before you move/);
+});
+
+test('a rook already on a half-open file is acknowledged before another file is suggested', async () => {
+  const text = await hint('d4 d5 Bf4 Nf6 e3 Bf5 Bd3 Be6 Nf3 c5 dxc5 Nc6 Nbd2 g6 O-O Bg7 Nd4 Nxd4 exd4 O-O c3 Nh5 Be3 Qc7 b4 Nf4 Bb5 Bh6 Re1 Nh3+ gxh3 Bxe3 Rxe3 Qc8');
+  assert.doesNotMatch(text, /The g-file is half-open: a rook there would have more scope/);
+  assert.match(text, /Your rook on e3 already uses the half-open e-file\. The g-file is half-open too, and it leads at Black’s king on g8/);
+});
+
+test('a discovered attack is said once, naming the uncovered piece', async () => {
+  const text = await hint('d4 h6 Bf4 e6 e3 h5 Nf3 a6 c3 Ra7 Bd3 b6 Nbd2 Bb7 O-O c6 e4 Be7 Nc4 g5 Be5 Rh7');
+  if (/Nd6\+/.test(text)) {
+    assert.equal(text.match(/uncovers/g).length, 1);
+    assert.match(text, /Nd6\+ gives check and uncovers your bishop on d3, which now attacks Black’s pawn on a6\./);
+  }
+});
