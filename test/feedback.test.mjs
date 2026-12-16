@@ -114,7 +114,7 @@ test('level 1 of a retreat-or-trade hint asks about these pieces, not a checklis
 // Second batch (3–7 Dec 2026).
 test('a pin by Black comes with what it means and how to meet it', async () => {
   const text = await turn('d4 d5 Nc3 c6 e3 Nf6 Nf3 Bg4');
-  assert.match(text, /pins your knight on f3 to your queen\. A pinned piece cannot move.*The best answer attacks the bishop on g4 with your h-pawn.*Why:/);
+  assert.match(text, /pins your knight on f3 to your queen\. A pinned piece cannot leave the diagonal without exposing the piece behind it.*The best answer attacks the bishop on g4 with your h-pawn.*Why:/);
 });
 
 test('a pawn break says who takes back, so a twice-defended pawn does not look like a losing exchange', async () => {
@@ -408,4 +408,26 @@ test('a king move among the candidates says what it does and why, not a stock ph
   const text = await turn('d4 Nf6 Bf4 d5 e3 Nc6 Nf3 Bg4 c3 e6 h3 Bd6 hxg4 Bxf4 exf4 Nxg4 Nh4 Nf6 Nd2 a6 Bd3 Qd6 Qf3 g6 O-O h5 Rae1 Ng4 g3 Ne7 a3 Nf5 Bxf5 gxf5 Nxf5 Qb6 b4 O-O-O Ne3 Rdg8');
   assert.doesNotMatch(text, /toward the safety of the corner/);
   if (/Your king on g1, which could/.test(text)) assert.match(text, /Your king on g1, which could [^\n]*Why: /);
+});
+
+test('a Black pawn one step from checking your king is named, and a pin along a file says what the pawn still can do', async () => {
+  const base = 'd4 Nf6 Bf4 d5 e3 Nc6 Nf3 Bg4 c3 e6 h3 Bd6 hxg4 Bxf4 exf4 Nxg4 Nh4 Nf6 Nd2 a6 Bd3 Qd6 Qf3 g6 O-O h5 Rae1 Ng4 g3 Ne7 a3 Nf5 Bxf5 gxf5 Nxf5 Qb6 b4 O-O-O Ne3 Nf6 f5 h4 g4';
+  const pawn = await turn(`${base} h3`);
+  assert.match(pawn, /pawn on h3/);
+  assert.match(pawn, /…h2 would give check/);
+  assert.doesNotMatch(pawn, /^• A quiet/m);
+  const pin = await turn(`${base} Rdg8`);
+  assert.match(pin, /Black’s Rdg8 \(the rook from d8 to g8\) pins your pawn on g4/);
+  assert.match(pin, /can still step forward, but it cannot take anything, so it no longer guards your pawn on f5/);
+  assert.match(pin, /moves your king off the g-file, which ends the pin/);
+  assert.doesNotMatch(pin, /piece behind off the line with/);
+});
+
+test('a queen aimed at a square next to your king that you cover is explained, not ignored; a safe pawn push that hits a candidate is named', async () => {
+  const base = 'd4 Nf6 Bf4 d5 e3 Nc6 Nf3 Bg4 c3 e6 h3 Bd6 hxg4 Bxf4 exf4 Nxg4 Nh4 Nf6 Nd2 a6 Bd3 Qd6 Qf3 g6 O-O h5 Rae1 Ng4 g3 Ne7 a3 Nf5 Bxf5 gxf5 Nxf5 Qb6 b4 O-O-O Ne3 Nf6 f5 h4 g4 Rdg8 Kh1 h3';
+  const aim = await turn(`${base} Rg1 Qd6`);
+  assert.match(aim, /Black’s Qd6 aims the queen at h2, next to your king\. It is not a threat yet: your king covers h2/);
+  const kick = await turn(base);
+  assert.match(kick, /Black can hit it with …h2, but that costs Black a move too, and the pawn on h2 can go no further/);
+  assert.doesNotMatch(kick, /hit it with …e5/);
 });
