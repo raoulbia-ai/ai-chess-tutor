@@ -36,6 +36,10 @@ Ask notes, from a review on 2026-12-10, in case it comes back:
 
 To remove one for good: delete its element, flag and handler, its mode in `lib/lesson.mjs`, its branch in `lib/tutor.mjs`, its SKILL.md guidance, and this entry.
 
+### Read aloud (parked 2026-12-16)
+
+The "Read aloud" row (checkbox, ↻ Replay, Pause voice, speed) is hidden behind `features.readAloud` in `public/app.js`. It uses the browser's speech synthesis only, with no server or model call, so it needs no key. `renderControls()` hides `#voice-controls` and also `#replay`, because `positionTutorComment()` moves `#replay` into the board comment on narrow screens. `speak()`, `cancelSpeech()` and the handlers are unchanged. With the row hidden, `#voice` stays unchecked, so nothing is spoken. To bring it back, set the flag to `true`. If Review comes back without it, its demonstration loses the Replay button but keeps Play sequence.
+
 ## Public instance
 
 Since 2026-12-11 the app is also public at https://chess.genaisolutions.net, through a Cloudflare Tunnel on the serving host. So: ratings live in each player's browser (`lib/rating.mjs`), searches run on a pool of Stockfish processes so players do not queue behind each other (`lib/engine.mjs`, `CHESS_ENGINES`), the server limits requests per visitor (`limits` in `server.mjs`, keyed by `CF-Connecting-IP`), keeps the game log and feedback inbox as rolling windows by age and size (`lib/records.mjs`, `CHESS_RETENTION_DAYS`), reports `disk: "ok"` or `"low"` in `/api/status` for an uptime monitor, and serves a usage report (`npm run usage`, `/api/usage`, tailnet only: refused when `CF-Connecting-IP` is present), stores a random per-browser number with each feedback report (`senderId` in `public/app.js`) so the owner’s reports can be told from other players’, and `public/privacy.html` describes what is kept. Keep that page true when you change what the app stores or sends.

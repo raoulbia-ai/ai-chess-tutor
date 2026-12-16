@@ -30,7 +30,8 @@ const storageKey = 'chess-understood-v1';
 //   assessOpponent: "Assess opponent's move" explains Black's last move and a plan (server mode 'assess').
 //   askQuestion: "Ask about this position" answers a typed question (server mode 'question').
 // These three are the only features that call the model; with all of them off the app needs no API key.
-const features = { reviewMove: false, assessOpponent: false, askQuestion: false };
+//   readAloud: "Read aloud" with Replay, Pause voice and speed, spoken by the browser (no server or model call).
+const features = { reviewMove: false, assessOpponent: false, askQuestion: false, readAloud: false };
 const usesModel = features.reviewMove || features.assessOpponent || features.askQuestion;
 let game = new Chess(), records = [], gameId = crypto.randomUUID(), support = 'none';
 // Hints come in levels for one position: questions, then the answer and a rule, then the move.
@@ -364,6 +365,8 @@ function renderControls() {
   for (const id of ['hint', 'ask-button', 'ask']) $(id).disabled = unavailable || $('independent').checked;
   const canReview = checkpoint ? !busy && !demo : !unavailable && game.history().length >= 2;
   $('review').hidden = !features.reviewMove; $('assess').hidden = !features.assessOpponent; $('ask-form').hidden = !features.askQuestion;
+  // #replay moves out of .voice-controls into the board comment on narrow screens, so it is hidden on its own too.
+  $('voice-controls').hidden = !features.readAloud; $('replay').hidden = !features.readAloud;
   $('review').disabled = !canReview || $('independent').checked;
   $('assess').disabled = unavailable || $('independent').checked || game.history().length < 2;
   $('undo').disabled = busy || Boolean(demo) || Boolean(checkpoint) || !game.history().length;
