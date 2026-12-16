@@ -403,3 +403,9 @@ test('a discovered attack is said once, naming the uncovered piece', async () =>
     assert.match(text, /Nd6\+ gives check and uncovers your bishop on d3, which now attacks Black’s pawn on a6\./);
   }
 });
+
+test('a king move among the candidates says what it does and why, not a stock phrase about the corner', async () => {
+  const text = await turn('d4 Nf6 Bf4 d5 e3 Nc6 Nf3 Bg4 c3 e6 h3 Bd6 hxg4 Bxf4 exf4 Nxg4 Nh4 Nf6 Nd2 a6 Bd3 Qd6 Qf3 g6 O-O h5 Rae1 Ng4 g3 Ne7 a3 Nf5 Bxf5 gxf5 Nxf5 Qb6 b4 O-O-O Ne3 Rdg8');
+  assert.doesNotMatch(text, /toward the safety of the corner/);
+  if (/Your king on g1, which could/.test(text)) assert.match(text, /Your king on g1, which could [^\n]*Why: /);
+});
