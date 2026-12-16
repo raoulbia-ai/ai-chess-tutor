@@ -431,3 +431,23 @@ test('a queen aimed at a square next to your king that you cover is explained, n
   assert.match(kick, /Black can hit it with …h2, but that costs Black a move too, and the pawn on h2 can go no further/);
   assert.doesNotMatch(kick, /hit it with …e5/);
 });
+
+test('a tactic in the plan move leads the comment instead of showing up only in Before you move', async () => {
+  const text = await turn('d4 Nc6 Nf3 e6 Nc3 b6 e4 Nf6 Bd3 Nb4 O-O Be7 e5 Nfd5 Bd2 Nxd3 cxd3 O-O Rc1 d6');
+  const [top, guide] = text.split('\n\nBefore you move:');
+  assert.match(top, /^There is a discovered attack available: Black will have to answer it\. Use your knight on c3\. The same move has a second point: /);
+  assert.doesNotMatch(guide, /discovered attack available/);
+});
+
+test('a promoting capture is a pawn for the piece, says who can take back, and a free piece is "take it", not "look for a fork"', async () => {
+  const base = 'd4 Nf6 Bf4 d5 e3 Nc6 Nf3 Bg4 c3 e6 h3 Bd6 hxg4 Bxf4 exf4 Nxg4 Nh4 Nf6 Nd2 a6 Bd3 Qd6 Qf3 g6 O-O h5 Rae1 Ng4 g3 Ne7 a3 Nf5 Bxf5 gxf5 Nxf5 Qb6 b4 O-O-O Ne3 Nf6 f5 h4 g4 Rdg8 Kh1 h3 Rg1 Qd6 g5 Ne4 Nxe4 dxe4 Qxe4 h2';
+  const promo = await turn(base);
+  assert.match(promo, /the pawn becomes a (knight|queen) there with check from Black’s rook on h8, and even if you take it back \(only with the king: it is in check\), Black has won your rook for a pawn/);
+  assert.doesNotMatch(promo, /you get only a knight/);
+  const loose = await turn(`${base} Rg4 Rh7 f6 Rg6 Nc4 Qf8 Ne5 Rg8`);
+  assert.match(loose, /Black’s rook on h7 is undefended: take it\./);
+  assert.doesNotMatch(loose, /Look for a fork/);
+  const trade = await turn(`${base} Rg4 Rh7 f6 Rg6 Nc4 Qf8 Ne5 Rg8 Qxh7 Rh8 Qxf7 Qxf7`);
+  assert.match(trade, /the exchange is not over\. Take back with Nxf7 and you trade queens and keep the pawn you took/);
+  assert.doesNotMatch(trade, /You gave your queen|trade is complete/);
+});
